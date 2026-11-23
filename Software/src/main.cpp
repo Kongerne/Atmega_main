@@ -1,14 +1,13 @@
 #include "../lib/automatiskStyring.h"
 #include "../lib/state.h"
+#include <Arduino.h>
 
- state carState = STOPPED; 
+state carState = STOPPED; 
 
 int main(){
-    //make state instance, initialize to state "STOPPED"
-    //state carState = STOPPED; 
+    
     //construct automatiskStyring object, give it a pointer to carState
     automatiskStyring autoStyring(&carState);
-
 
     //loop forever
     while(true){
@@ -36,6 +35,13 @@ int main(){
                 autoStyring.stop();
                 break;
         }
+
+        
+        //IF_raspberry.readToBuffer()
+
+        //IF_raspberry.handleCommands()
+
+        //IF_raspberry.handleRequests()
 
     }
 
