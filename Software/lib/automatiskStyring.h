@@ -6,7 +6,7 @@ class automatiskStyring{
         automatiskStyring(state*); //ctor
 
         //functions to execute depending on current state
-        void stopped();
+        void stop();
         void followLine();
         void followLineBackwards();
         void atContainer();

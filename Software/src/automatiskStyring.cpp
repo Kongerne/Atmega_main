@@ -1,12 +1,12 @@
-#include "automatiskStyring.h"
-#include <iostream>
+#include "../lib/automatiskStyring.h"
+
 
 //ctor
 automatiskStyring::automatiskStyring(state* s) : state_(s) {}
 
-void automatiskStyring::stopped() {
+void automatiskStyring::stop() {
     //do stopped type shit
-    std::cout << "Stopped!\n";
+    
 }
 
 void automatiskStyring::followLine() {

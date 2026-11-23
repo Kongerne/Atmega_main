@@ -1,11 +1,11 @@
-#include "automatiskStyring.h"
-#include "state.h"
+#include "../lib/automatiskStyring.h"
+#include "../lib/state.h"
 
-
+ state carState = STOPPED; 
 
 int main(){
     //make state instance, initialize to state "STOPPED"
-    state carState = STOPPED; 
+    //state carState = STOPPED; 
     //construct automatiskStyring object, give it a pointer to carState
     automatiskStyring autoStyring(&carState);
 
@@ -14,7 +14,7 @@ int main(){
     while(true){
         switch(carState){
             case STOPPED:
-                autoStyring.stopped();
+                autoStyring.stop();
                 break;
             case FOLLOWING_LINE:
                 autoStyring.followLine();
@@ -33,7 +33,7 @@ int main(){
                 break;
             default:
                 carState = STOPPED; //if invalid state, stop the car
-                autoStyring.stopped();
+                autoStyring.stop();
                 break;
         }
 
