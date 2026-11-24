@@ -1,6 +1,8 @@
-#include "../lib/automatiskStyring.h"
-#include "../lib/state.h"
+#include "automatiskStyring.h"
+#include "state.h"
 #include <Arduino.h>
+
+
 
 state carState = STOPPED; 
 

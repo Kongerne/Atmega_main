@@ -1,4 +1,4 @@
-#include "../lib/automatiskStyring.h"
+#include "automatiskStyring.h"
 
 
 //ctor
