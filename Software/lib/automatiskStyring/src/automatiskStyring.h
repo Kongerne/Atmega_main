@@ -1,10 +1,11 @@
 #pragma once
 #include "state.h"
 #include "IF_motorDriver.h"
+#include "LDS.hpp"
 
 class automatiskStyring{
     public:
-        automatiskStyring(state*, IF_motorDrive*); //ctor
+        automatiskStyring(state*, IF_motorDrive*, LDS* LDS_); //ctor
 
         //functions to execute depending on current state
         void stop();
@@ -17,6 +18,7 @@ class automatiskStyring{
     private:
         state* state_;
         IF_motorDrive* IF_motorDrive_;
+        LDS* LDS_;
 
 };
 

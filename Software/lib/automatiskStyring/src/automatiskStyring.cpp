@@ -2,7 +2,8 @@
 
 
 //ctor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md) : state_(s),  IF_motorDrive_(md) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS) {}
 
 void automatiskStyring::stop() {
     //do stopped type shit
@@ -12,7 +13,12 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     //do follow line type shit
-    IF_motorDrive_->driveStraight(); //bare til test
+
+    LDS_->update(); 
+    uint8_t pattern = LDS_->getPattern();
+
+    //IF_motorDrive_->driveStraight();
+
 }
 
 void automatiskStyring::followLineBackwards() {
