@@ -2,15 +2,17 @@
 
 
 //ctor
-automatiskStyring::automatiskStyring(state* s) : state_(s) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md) : state_(s),  IF_motorDrive_(md) {}
 
 void automatiskStyring::stop() {
     //do stopped type shit
+    IF_motorDrive_->stopMotors();
     
 }
 
 void automatiskStyring::followLine() {
     //do follow line type shit
+    IF_motorDrive_->driveStraight();
 }
 
 void automatiskStyring::followLineBackwards() {

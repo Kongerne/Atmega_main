@@ -1,14 +1,19 @@
 #include "automatiskStyring.h"
 #include "state.h"
+#include "IF_motorDriver.h"
 #include <Arduino.h>
 
+#define WHEEL_SPEED 100 //wheel speed 100/255
 
 
 state carState = STOPPED; 
-automatiskStyring autoStyring(&carState);
+IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
+automatiskStyring autoStyring(&carState, &motorDrive);
+
 
 void setup(){
     //setup pins, clock, uart, etc.
+    motorDrive.init();
 }
 
 void loop(){
