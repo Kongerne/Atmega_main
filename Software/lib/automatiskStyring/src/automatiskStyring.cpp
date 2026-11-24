@@ -12,7 +12,7 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     //do follow line type shit
-    IF_motorDrive_->driveStraight();
+    IF_motorDrive_->driveStraight(); //bare til test
 }
 
 void automatiskStyring::followLineBackwards() {
@@ -25,9 +25,11 @@ void automatiskStyring::atContainer() {
 
 void automatiskStyring::turnRightAtJunction() {
     //turn right at junction type shit
+    IF_motorDrive_->turnRightAtJunction();
 }
 
 void automatiskStyring::turnLeftAtJunction() {
     //turn left at junction type shit
+    IF_motorDrive_->turnLeftAtJunction();
 }
 
