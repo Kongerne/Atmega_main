@@ -1,5 +1,17 @@
 #include "automatiskStyring.h"
+#include "LDS.hpp"
+#include "..\..\IF_Motorstyring_hjul\src\IF_motorDriver.h"
 
+namespace LDSPattern
+{
+    constexpr uint8_t HARD_LEFT  = 0b100;
+    constexpr uint8_t LEFT       = 0b110;
+    constexpr uint8_t STRAIGHT   = 0b010;
+    constexpr uint8_t RIGHT      = 0b011;
+    constexpr uint8_t HARD_RIGHT = 0b001;
+    constexpr uint8_t LOST       = 0b000;
+    constexpr uint8_t CROSSROAD  = 0b111;
+}
 
 //ctor
 automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS) 
@@ -13,11 +25,37 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     //do follow line type shit
+   LDS.update();
+    switch (LDS.getPattern())
+    {
+        case LDSPattern::STRAIGHT:
+        IF_motorDrive_->driveStraight();
+        break;
 
-    LDS_->update(); 
-    uint8_t pattern = LDS_->getPattern();
+        case LDSPattern::LEFT:
+        IF_motorDrive_->adjustLeft();
+        break;
+        
+        case LDSPattern::HARD_LEFT:
+        IF_motorDrive_->turnLeft();
+        break;
 
-    //IF_motorDrive_->driveStraight();
+        case LDSPattern::RIGHT:
+        IF_motorDrive_->adjustRight();
+        break;
+
+        case LDSPattern::HARD_RIGHT:
+        IF_motorDrive_->turnLeft();
+        break;
+
+        case LDSPattern::LOST:
+        //hvad skal der ske her?
+        break;
+
+        case LDSPattern::CROSSROAD:
+        // hvad skal der ske her??
+        break;
+    }
 
 }
 

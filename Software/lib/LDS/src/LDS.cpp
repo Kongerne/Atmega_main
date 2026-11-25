@@ -1,5 +1,18 @@
 #include "LDS.hpp"
 
+
+namespace LDSPattern
+{
+    constexpr uint8_t HARD_LEFT  = 0b100;
+    constexpr uint8_t LEFT       = 0b110;
+    constexpr uint8_t STRAIGHT   = 0b010;
+    constexpr uint8_t RIGHT      = 0b011;
+    constexpr uint8_t HARD_RIGHT = 0b001;
+    constexpr uint8_t LOST       = 0b000;
+    constexpr uint8_t CROSSROAD  = 0b111;
+}
+
+
 // Gemmer pin-numrene og starter sensorstatus som inaktiv.
 LDS::LDS(uint8_t leftPin, uint8_t centerPin, uint8_t rightPin)
     : leftPin(leftPin),
