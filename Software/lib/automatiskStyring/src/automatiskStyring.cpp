@@ -2,6 +2,7 @@
 #include "LDS.hpp"
 #include "..\..\IF_Motorstyring_hjul\src\IF_motorDriver.h"
 
+
 namespace LDSPattern
 {
     constexpr uint8_t HARD_LEFT  = 0b100;
@@ -20,32 +21,46 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS)
 void automatiskStyring::stop() {
     //do stopped type shit
     IF_motorDrive_->stopMotors();
-    
 }
 
 void automatiskStyring::followLine() {
     //do follow line type shit
-   LDS.update();
-    switch (LDS.getPattern())
+    LDS_->update();
+    switch (LDS_->getPattern())
     {
         case LDSPattern::STRAIGHT:
         IF_motorDrive_->driveStraight();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, LOW);
         break;
 
         case LDSPattern::LEFT:
         IF_motorDrive_->adjustLeft();
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, LOW);
         break;
         
         case LDSPattern::HARD_LEFT:
         IF_motorDrive_->turnLeft();
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, LOW);
         break;
 
         case LDSPattern::RIGHT:
         IF_motorDrive_->adjustRight();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, HIGH);
         break;
 
         case LDSPattern::HARD_RIGHT:
-        IF_motorDrive_->turnLeft();
+        IF_motorDrive_->turnRight();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, HIGH);
         break;
 
         case LDSPattern::LOST:

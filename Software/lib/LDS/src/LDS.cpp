@@ -20,12 +20,16 @@ LDS::LDS(uint8_t leftPin, uint8_t centerPin, uint8_t rightPin)
       rightPin(rightPin),
       sensorState{false, false, false} {}
 
+
 // Gør sensor-pins klar som digitale input og opdaterer status med det samme.
 void LDS::begin() {
     pinMode(leftPin, INPUT);
     pinMode(centerPin, INPUT);
     pinMode(rightPin, INPUT);
     update();
+    pinMode(PIN_PC4, OUTPUT);
+    pinMode(PIN_PC5, OUTPUT);
+    pinMode(PIN_PC6, OUTPUT);
 }
 
 // Læser hver sensor én gang. LOW betyder, at linjen er detekteret, og HIGH betyder, at linjen ikke er detekteret.
@@ -50,6 +54,7 @@ Bit 0 = Højre sensor
 Eks.
 0b010 = center sensor ser linjen
 0b011 = center og højre sensor ser linjen */
+
 uint8_t LDS::getPattern() const {
     return (sensorState.lineDetectedLeft << 2) |
            (sensorState.lineDetectedCenter << 1) |
