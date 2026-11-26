@@ -25,6 +25,7 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     //do follow line type shit
+    static uint8_t oldPattern = 0;
     LDS_->update();
     switch (LDS_->getPattern())
     {
@@ -64,18 +65,78 @@ void automatiskStyring::followLine() {
         break;
 
         case LDSPattern::LOST:
+            IF_motorDrive_->stopMotors();
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, HIGH);
+            break;
+
+        case LDSPattern::CROSSROAD:
+        // hvad skal der ske her??
+            if(oldPattern != LDSPattern::CROSSROAD){
+                //send someting to rpi
+                *state_ = TURNING_LEFT_AT_JUNCTION; //for testing before we have rpi communication
+            }
+        break;
+    }
+    oldPattern = LDS_->getPattern();
+
+}
+
+void automatiskStyring::followLineBackwards() {
+    static uint8_t oldPattern = 0;
+    LDS_->update();
+    switch (LDS_->getPattern())
+    {
+        case LDSPattern::STRAIGHT:
+        IF_motorDrive_->driveStraightBack();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, LOW);
+        break;
+
+        case LDSPattern::LEFT:
+        IF_motorDrive_->adjustLeftBack();
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, LOW);
+        break;
+        
+        case LDSPattern::HARD_LEFT:
+        IF_motorDrive_->turnLeftBack();
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, LOW);
+        break;
+
+        case LDSPattern::RIGHT:
+        IF_motorDrive_->adjustRightBack();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, HIGH);
+        break;
+
+        case LDSPattern::HARD_RIGHT:
+        IF_motorDrive_->turnRightBack();
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, HIGH);
+        break;
+
+        case LDSPattern::LOST:
         //hvad skal der ske her?
+        IF_motorDrive_->stopMotors();
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, HIGH);
+            break;
         break;
 
         case LDSPattern::CROSSROAD:
         // hvad skal der ske her??
         break;
     }
-
-}
-
-void automatiskStyring::followLineBackwards() {
-    //do follow line backwards stuff
+    oldPattern = LDS_->getPattern();
 }
 
 void automatiskStyring::atContainer() {
@@ -90,5 +151,11 @@ void automatiskStyring::turnRightAtJunction() {
 void automatiskStyring::turnLeftAtJunction() {
     //turn left at junction type shit
     IF_motorDrive_->turnLeftAtJunction();
+    delay(800);
+    IF_motorDrive_->driveStraight();
+
+    *state_ = FOLLOWING_LINE;
 }
+
+
 

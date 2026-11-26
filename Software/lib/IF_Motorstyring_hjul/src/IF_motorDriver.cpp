@@ -4,7 +4,7 @@
 namespace {
 // Skalerer 8-bit hastighed til 80% med heltalsregning (undgår floating-point på AVR)
 constexpr uint8_t scaleToEightyPercent(uint8_t value) {
-return static_cast<uint8_t>((static_cast<uint16_t>(value) * 4U) / 5U);
+return static_cast<uint8_t>((static_cast<uint16_t>(value) * 9U) / 10U);
 }
 }
   
@@ -133,9 +133,9 @@ setRightPwm(m_speedRight);
   
 void IF_motorDrive::turnLeftAtJunction() {
 // Drejer på stedet til venstre: venstre bagud, højre fremad
-setLeftDirection(Dir::Backward);
+setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setLeftPwm(m_speedLeft);
+setLeftPwm(0);
 setRightPwm(m_speedRight);
 }
   
@@ -148,6 +148,18 @@ setLeftPwm(scaleToEightyPercent(m_speedLeft));
 void IF_motorDrive::adjustRight() {
 // Dæmper højre motor til 80% for at rette kursen op
 setRightDirection(Dir::Forward);
+setRightPwm(scaleToEightyPercent(m_speedRight));
+}
+
+void IF_motorDrive::adjustLeftBack() {
+// Dæmper venstre motor til 80% for at rette kursen op
+setLeftDirection(Dir::Backward);
+setLeftPwm(scaleToEightyPercent(m_speedLeft));
+}
+  
+void IF_motorDrive::adjustRightBack() {
+// Dæmper højre motor til 80% for at rette kursen op
+setRightDirection(Dir::Backward);
 setRightPwm(scaleToEightyPercent(m_speedRight));
 }
   

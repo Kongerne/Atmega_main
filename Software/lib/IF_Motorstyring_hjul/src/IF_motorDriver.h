@@ -34,6 +34,8 @@ public:
     // Korrektion af kurs (80% hastighed på den valgte side)
     void adjustLeft();
     void adjustRight();
+    void adjustLeftBack();
+    void adjustRightBack();
 
     // Hastigheds-getters og -setters
     uint8_t getSpeedLeft() const { return m_speedLeft; }
