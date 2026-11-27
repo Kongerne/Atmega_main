@@ -66,13 +66,20 @@ void automatiskStyring::followLine() {
 
         case LDSPattern::LOST:
             IF_motorDrive_->stopMotors();
-            digitalWrite(PIN_PC4, HIGH);
-            digitalWrite(PIN_PC5, HIGH);
-            digitalWrite(PIN_PC6, HIGH);
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, LOW);
+            digitalWrite(PIN_PC6, LOW);
+
+            //stand in code, indtil vi får kommunikation til rpi på plads
+            delay(2000);
+            *state_ = FOLLOWING_LINE_BACKWARDS;
             break;
 
         case LDSPattern::CROSSROAD:
         // hvad skal der ske her??
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, HIGH);
             if(oldPattern != LDSPattern::CROSSROAD){
                 //send someting to rpi
                 *state_ = TURNING_LEFT_AT_JUNCTION; //for testing before we have rpi communication
@@ -84,8 +91,14 @@ void automatiskStyring::followLine() {
 }
 
 void automatiskStyring::followLineBackwards() {
-    static uint8_t oldPattern = 0;
-    LDS_->update();
+    //kan godt være vi bare gør det her:
+    IF_motorDrive_->driveStraightBack();
+    delay(1800);
+    IF_motorDrive_->turnRight();
+    delay(1200);
+    *state_ = TURNING_RIGHT_AT_JUNCTION;
+
+    /* LDS_->update();
     switch (LDS_->getPattern())
     {
         case LDSPattern::STRAIGHT:
@@ -126,17 +139,16 @@ void automatiskStyring::followLineBackwards() {
         case LDSPattern::LOST:
         //hvad skal der ske her?
         IF_motorDrive_->stopMotors();
-            digitalWrite(PIN_PC4, HIGH);
-            digitalWrite(PIN_PC5, HIGH);
-            digitalWrite(PIN_PC6, HIGH);
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, LOW);
+            digitalWrite(PIN_PC6, LOW);
             break;
         break;
 
         case LDSPattern::CROSSROAD:
         // hvad skal der ske her??
         break;
-    }
-    oldPattern = LDS_->getPattern();
+    } */
 }
 
 void automatiskStyring::atContainer() {
@@ -145,7 +157,11 @@ void automatiskStyring::atContainer() {
 
 void automatiskStyring::turnRightAtJunction() {
     //turn right at junction type shit
-    IF_motorDrive_->turnRightAtJunction();
+    LDS_->update();
+    IF_motorDrive_->driveStraight(); //drive straight until line found
+    if(LDS_->getPattern() == LDSPattern::HARD_RIGHT){
+        *state_ = FOLLOWING_LINE;
+    }
 }
 
 void automatiskStyring::turnLeftAtJunction() {
