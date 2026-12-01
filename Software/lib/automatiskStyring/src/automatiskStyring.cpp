@@ -21,6 +21,12 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_u
 void automatiskStyring::stop() {
     //do stopped type shit
     IF_motorDrive_->stopMotors();
+    if(UL_->get_distance() <= 10){
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, HIGH);
+    }
+    
 }
 
 void automatiskStyring::followLine() {

@@ -7,7 +7,8 @@ void IF_ultralyd::setup() {
   Serial.begin(9600);
 }
 
-double IF_ultralyd::get_distance() {
+//returnerer distance i cm
+double IF_ultralyd::get_distance()  {
     digitalWrite(trigPin, LOW);
     delayMicroseconds(2);
     digitalWrite(trigPin, HIGH);
