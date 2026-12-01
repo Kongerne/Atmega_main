@@ -1,7 +1,7 @@
+#include <Arduino.h>
 #include "automatiskStyring.h"
 #include "LDS.hpp"
 #include "..\..\IF_Motorstyring_hjul\src\IF_motorDriver.h"
-
 
 namespace LDSPattern
 {
@@ -14,141 +14,154 @@ namespace LDSPattern
     constexpr uint8_t CROSSROAD  = 0b111;
 }
 
+// Kan sættes af anden kode, før bilen når en afkørsel
+bool turnAtNextJunction = true;     // true til test
+static bool inDriveway = false;     // er bilen i afkørslen?
+
 //ctor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS) 
-            : state_(s),  IF_motorDrive_(md), LDS_(LDS) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS)
+    : state_(s), IF_motorDrive_(md), LDS_(LDS) {}
 
 void automatiskStyring::stop() {
-    //do stopped type shit
     IF_motorDrive_->stopMotors();
 }
 
 void automatiskStyring::followLine() {
-    //do follow line type shit
     static uint8_t oldPattern = 0;
+    static uint32_t crossStart = 0;     // hvornår begyndte 111?
+    static bool crossHandled = false;   // er dette kryds behandlet?
+
     LDS_->update();
+
+    if (LDS_->getPattern() != LDSPattern::CROSSROAD) {
+        crossStart = 0;
+        crossHandled = false;
+    }
+
     switch (LDS_->getPattern())
     {
         case LDSPattern::STRAIGHT:
-        IF_motorDrive_->driveStraight();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, LOW);
-        break;
+            IF_motorDrive_->driveStraight();
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, LOW);
+            break;
 
         case LDSPattern::LEFT:
-        IF_motorDrive_->adjustLeft();
-        digitalWrite(PIN_PC4, HIGH);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, LOW);
-        break;
-        
+            IF_motorDrive_->adjustLeft();
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, LOW);
+            break;
+
         case LDSPattern::HARD_LEFT:
-        IF_motorDrive_->turnLeft();
-        digitalWrite(PIN_PC4, HIGH);
-        digitalWrite(PIN_PC5, LOW);
-        digitalWrite(PIN_PC6, LOW);
-        break;
+            IF_motorDrive_->turnLeft();
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, LOW);
+            digitalWrite(PIN_PC6, LOW);
+            break;
 
         case LDSPattern::RIGHT:
-        IF_motorDrive_->adjustRight();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, HIGH);
-        break;
+            IF_motorDrive_->adjustRight();
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, HIGH);
+            break;
 
         case LDSPattern::HARD_RIGHT:
-        IF_motorDrive_->turnRight();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, LOW);
-        digitalWrite(PIN_PC6, HIGH);
-        break;
+            IF_motorDrive_->turnRight();
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, LOW);
+            digitalWrite(PIN_PC6, HIGH);
+            break;
 
         case LDSPattern::LOST:
-            IF_motorDrive_->stopMotors();
             digitalWrite(PIN_PC4, LOW);
             digitalWrite(PIN_PC5, LOW);
             digitalWrite(PIN_PC6, LOW);
-
-            //stand in code, indtil vi får kommunikation til rpi på plads
-            delay(2000);
-            *state_ = FOLLOWING_LINE_BACKWARDS;
+            if (inDriveway) {
+                IF_motorDrive_->stopMotors();
+                delay(2000);
+                *state_ = FOLLOWING_LINE_BACKWARDS;
+            }
+            // ellers fortsætter seneste motorkommando
             break;
 
-        case LDSPattern::CROSSROAD:
-        // hvad skal der ske her??
-            digitalWrite(PIN_PC4, HIGH);
-            digitalWrite(PIN_PC5, HIGH);
-            digitalWrite(PIN_PC6, HIGH);
-            if(oldPattern != LDSPattern::CROSSROAD){
-                //send someting to rpi
-                *state_ = TURNING_LEFT_AT_JUNCTION; //for testing before we have rpi communication
+        case LDSPattern::CROSSROAD: {
+            constexpr uint32_t CROSS_CONFIRM_MS = 10;   // skal tunes
+
+            if (crossStart == 0) {
+                crossStart = millis();
+            } else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
+                crossHandled = true;
+
+                // TEST: vis, at et kryds er godkendt
+                digitalWrite(PIN_PC4, HIGH);
+                digitalWrite(PIN_PC5, HIGH);
+                digitalWrite(PIN_PC6, HIGH);
+
+                if (turnAtNextJunction) {
+                    turnAtNextJunction = false;
+                    *state_ = TURNING_LEFT_AT_JUNCTION;
+                } else {
+                    IF_motorDrive_->driveStraight();
+                }
             }
-        break;
+            break;
+        }
     }
     oldPattern = LDS_->getPattern();
-
 }
 
 void automatiskStyring::followLineBackwards() {
-    //kan godt være vi bare gør det her:
-    IF_motorDrive_->driveStraightBack();
-    delay(1800);
-    IF_motorDrive_->turnRight();
-    delay(1200);
-    *state_ = TURNING_RIGHT_AT_JUNCTION;
+    constexpr uint32_t LOST_TIMEOUT_MS = 1500;  // sikkerhedsstop
 
-    /* LDS_->update();
-    switch (LDS_->getPattern())
-    {
-        case LDSPattern::STRAIGHT:
-        IF_motorDrive_->driveStraightBack();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, LOW);
-        break;
+    static bool tapeSeen = false;    // har vi fundet tapen?
+    static uint32_t lostStart = 0;   // hvornår forsvandt tapen?
 
-        case LDSPattern::LEFT:
-        IF_motorDrive_->adjustLeftBack();
-        digitalWrite(PIN_PC4, HIGH);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, LOW);
-        break;
-        
-        case LDSPattern::HARD_LEFT:
-        IF_motorDrive_->turnLeftBack();
-        digitalWrite(PIN_PC4, HIGH);
-        digitalWrite(PIN_PC5, LOW);
-        digitalWrite(PIN_PC6, LOW);
-        break;
+    LDS_->update();
+    const uint8_t p = LDS_->getPattern();
 
-        case LDSPattern::RIGHT:
-        IF_motorDrive_->adjustRightBack();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, HIGH);
-        digitalWrite(PIN_PC6, HIGH);
-        break;
+    // LED'erne viser, hvad sensoren ser
+    digitalWrite(PIN_PC4, (p & 0b100) ? HIGH : LOW);
+    digitalWrite(PIN_PC5, (p & 0b010) ? HIGH : LOW);
+    digitalWrite(PIN_PC6, (p & 0b001) ? HIGH : LOW);
 
-        case LDSPattern::HARD_RIGHT:
-        IF_motorDrive_->turnRightBack();
-        digitalWrite(PIN_PC4, LOW);
-        digitalWrite(PIN_PC5, LOW);
-        digitalWrite(PIN_PC6, HIGH);
-        break;
+    if (p != LDSPattern::LOST) {
+        tapeSeen = true;
+        lostStart = 0;
+    }
+
+    switch (p) {
+        case LDSPattern::STRAIGHT:   IF_motorDrive_->driveStraightBack(); break;
+        case LDSPattern::LEFT:       IF_motorDrive_->adjustLeftBack();    break;
+        case LDSPattern::HARD_LEFT:  IF_motorDrive_->turnLeftBack();      break;
+        case LDSPattern::RIGHT:      IF_motorDrive_->adjustRightBack();   break;
+        case LDSPattern::HARD_RIGHT: IF_motorDrive_->turnRightBack();     break;
 
         case LDSPattern::LOST:
-        //hvad skal der ske her?
-        IF_motorDrive_->stopMotors();
-            digitalWrite(PIN_PC4, LOW);
-            digitalWrite(PIN_PC5, LOW);
-            digitalWrite(PIN_PC6, LOW);
-            break;
-        break;
+            if (!tapeSeen) {
+                IF_motorDrive_->driveStraightBack();    // bak hen til tapen
+            }
+            // ellers fortsætter seneste bakkommando
 
-        case LDSPattern::CROSSROAD:
-        // hvad skal der ske her??
-        break;
-    } */
+            if (lostStart == 0) {
+                lostStart = millis();
+            } else if (millis() - lostStart >= LOST_TIMEOUT_MS) {
+                IF_motorDrive_->stopMotors();
+                tapeSeen = false;
+                lostStart = 0;
+                *state_ = STOPPED;
+            }
+            break;
+
+        case LDSPattern::CROSSROAD:     // ude af afkørslen
+            IF_motorDrive_->stopMotors();
+            tapeSeen = false;
+            lostStart = 0;
+            *state_ = TURNING_RIGHT_AT_JUNCTION;
+            break;
+    }
 }
 
 void automatiskStyring::atContainer() {
@@ -156,22 +169,25 @@ void automatiskStyring::atContainer() {
 }
 
 void automatiskStyring::turnRightAtJunction() {
-    //turn right at junction type shit
-    LDS_->update();
-    IF_motorDrive_->driveStraight(); //drive straight until line found
-    if(LDS_->getPattern() == LDSPattern::HARD_RIGHT){
-        *state_ = FOLLOWING_LINE;
-    }
-}
+    IF_motorDrive_->turnRightAtJunction();
+    delay(200);                 // skal tunes
 
-void automatiskStyring::turnLeftAtJunction() {
-    //turn left at junction type shit
-    IF_motorDrive_->turnLeftAtJunction();
-    delay(800);
+    do {
+        LDS_->update();
+    } while (LDS_->getPattern() != LDSPattern::STRAIGHT);
+
     IF_motorDrive_->driveStraight();
-
+    delay(500);                 // kom væk fra krydset, skal tunes
+    inDriveway = false;
+    
     *state_ = FOLLOWING_LINE;
 }
 
+void automatiskStyring::turnLeftAtJunction() {
+    IF_motorDrive_->turnLeftAtJunction();
+    delay(950);
+    IF_motorDrive_->driveStraight();
+    inDriveway = true;
 
-
+    *state_ = FOLLOWING_LINE;
+}

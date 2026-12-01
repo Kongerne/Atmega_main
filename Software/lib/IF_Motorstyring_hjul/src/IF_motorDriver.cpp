@@ -108,7 +108,7 @@ setRightPwm(m_speedRight);
 void IF_motorDrive::turnRightBack() {
 // Bakker til højre: venstre motor bagud, højre motor stop
 setLeftDirection(Dir::Backward);
-setRightDirection(Dir::Forward);
+setRightDirection(Dir::Backward);
 setLeftPwm(m_speedLeft);
 setRightPwm(0);
 }
@@ -126,9 +126,9 @@ PORTD &= ~(1 << RIGHT_IN2_BIT);
 void IF_motorDrive::turnRightAtJunction() {
 // Drejer på stedet til højre: venstre fremad, højre bagud
 setLeftDirection(Dir::Forward);
-setRightDirection(Dir::Backward);
+setRightDirection(Dir::Forward);
 setLeftPwm(m_speedLeft);
-setRightPwm(m_speedRight);
+setRightPwm(0);
 }
   
 void IF_motorDrive::turnLeftAtJunction() {
@@ -140,15 +140,19 @@ setRightPwm(m_speedRight);
 }
   
 void IF_motorDrive::adjustLeft() {
-// Dæmper venstre motor til 80% for at rette kursen op
-setLeftDirection(Dir::Forward);
-setLeftPwm(scaleToEightyPercent(m_speedLeft));
+    // Dæmper venstre motor for at rette kursen op
+    setLeftDirection(Dir::Forward);
+    setRightDirection(Dir::Forward);
+    setLeftPwm(scaleToEightyPercent(m_speedLeft));
+    setRightPwm(m_speedRight);
 }
-  
+
 void IF_motorDrive::adjustRight() {
-// Dæmper højre motor til 80% for at rette kursen op
-setRightDirection(Dir::Forward);
-setRightPwm(scaleToEightyPercent(m_speedRight));
+    // Dæmper højre motor for at rette kursen op
+    setLeftDirection(Dir::Forward);
+    setRightDirection(Dir::Forward);
+    setLeftPwm(m_speedLeft);
+    setRightPwm(scaleToEightyPercent(m_speedRight));
 }
 
 void IF_motorDrive::adjustLeftBack() {
