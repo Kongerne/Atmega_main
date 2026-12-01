@@ -21,16 +21,34 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_u
 void automatiskStyring::stop() {
     //do stopped type shit
     IF_motorDrive_->stopMotors();
-    if(UL_->get_distance() <= 10){
+    double dist = UL_->get_distance();
+    if(dist <= 20 && dist != 0.0)
+    {
         digitalWrite(PIN_PC4, HIGH);
         digitalWrite(PIN_PC5, HIGH);
         digitalWrite(PIN_PC6, HIGH);
     }
+    else 
+    {
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, LOW);
+    }
     
 }
-
 void automatiskStyring::followLine() {
-    //do follow line type shit
+    static unsigned long lastSendTime = 0;
+    static unsigned long ULIntervalMs = 200;
+
+    unsigned long now = millis();
+    if(now - lastSendTime >= ULIntervalMs){
+        lastSendTime = now;
+        double dist = UL_->get_distance();
+        if(dist <= 20 && dist != 0.0){
+            *state_ = STOPPED;
+        }
+    }
+
     static uint8_t oldPattern = 0;
     LDS_->update();
     switch (LDS_->getPattern())

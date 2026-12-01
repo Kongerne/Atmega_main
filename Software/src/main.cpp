@@ -7,7 +7,7 @@
 #define WHEEL_SPEED 100 //wheel speed 100/255
 
 
-state carState = STOPPED; 
+state carState = FOLLOWING_LINE; 
 IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
 LDS lds(PIN_PA5, PIN_PA6, PIN_PA7);
 IF_ultralyd UL;
