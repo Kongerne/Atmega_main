@@ -39,6 +39,7 @@ void automatiskStyring::stop() {
     }
     
 }
+
 void automatiskStyring::followLine() {
     static unsigned long lastSendTime = 0;
     static unsigned long ULIntervalMs = 200;
@@ -49,10 +50,10 @@ void automatiskStyring::followLine() {
         double dist = UL_->get_distance();
         if(dist <= 20 && dist != 0.0){
             *state_ = STOPPED;
+            return;
         }
     }
 
-    static uint8_t oldPattern = 0;
     static uint32_t crossStart = 0;     // hvornår begyndte 111?
     static bool crossHandled = false;   // er dette kryds behandlet?
 
@@ -195,7 +196,7 @@ void automatiskStyring::atContainer() {
 
 void automatiskStyring::turnRightAtJunction() {
     IF_motorDrive_->turnRightAtJunction();
-    delay(200);                 // skal tunes
+    delay(200);                 // skal tunes - Tid den drejer på stedet, før den kører fremad
 
     do {
         LDS_->update();

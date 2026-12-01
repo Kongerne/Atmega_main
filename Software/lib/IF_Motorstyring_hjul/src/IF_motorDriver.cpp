@@ -2,10 +2,10 @@
 #include <avr/io.h>
  
 namespace {
-// Skalerer 8-bit hastighed til 80% med heltalsregning (undgår floating-point på AVR)
-constexpr uint8_t scaleToEightyPercent(uint8_t value) {
-return static_cast<uint8_t>((static_cast<uint16_t>(value) * 9U) / 10U);
-}
+    // Skalerer 8-bit hastighed til 80% med heltalsregning (undgår floating-point på AVR)
+    constexpr uint8_t scaleToEightyPercent(uint8_t value) {
+    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 1U) / 10U);
+    }
 }
   
 void IF_motorDrive::init() {
