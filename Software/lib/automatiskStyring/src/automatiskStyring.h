@@ -2,10 +2,11 @@
 #include "state.h"
 #include "IF_motorDriver.h"
 #include "LDS.hpp"
+#include "IF_ul.h"
 
 class automatiskStyring{
     public:
-        automatiskStyring(state*, IF_motorDrive*, LDS* LDS_); //ctor
+        automatiskStyring(state*, IF_motorDrive*, LDS*, IF_ultralyd*); //ctor
 
         //functions to execute depending on current state
         void stop();
@@ -19,6 +20,7 @@ class automatiskStyring{
         state* state_;
         IF_motorDrive* IF_motorDrive_;
         LDS* LDS_;
+        IF_ultralyd* UL_;
 
 };
 

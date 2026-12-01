@@ -10,13 +10,15 @@
 state carState = FOLLOWING_LINE; 
 IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
 LDS lds(PIN_PA5, PIN_PA6, PIN_PA7);
-automatiskStyring autoStyring(&carState, &motorDrive, &lds);
+IF_ultralyd UL;
+automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL);
 
 
 void setup(){
     //setup pins, clock, uart, etc.
     motorDrive.init();
     lds.begin();
+    UL.setup();
 }
 
 void loop(){

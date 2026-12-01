@@ -19,14 +19,39 @@ bool turnAtNextJunction = true;     // true til test
 static bool inDriveway = false;     // er bilen i afkørslen?
 
 //ctor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS)
-    : state_(s), IF_motorDrive_(md), LDS_(LDS) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL) {}
 
 void automatiskStyring::stop() {
     IF_motorDrive_->stopMotors();
+    double dist = UL_->get_distance();
+    if(dist <= 20 && dist != 0.0)
+    {
+        digitalWrite(PIN_PC4, HIGH);
+        digitalWrite(PIN_PC5, HIGH);
+        digitalWrite(PIN_PC6, HIGH);
+    }
+    else 
+    {
+        digitalWrite(PIN_PC4, LOW);
+        digitalWrite(PIN_PC5, LOW);
+        digitalWrite(PIN_PC6, LOW);
+    }
+    
 }
-
 void automatiskStyring::followLine() {
+    static unsigned long lastSendTime = 0;
+    static unsigned long ULIntervalMs = 200;
+
+    unsigned long now = millis();
+    if(now - lastSendTime >= ULIntervalMs){
+        lastSendTime = now;
+        double dist = UL_->get_distance();
+        if(dist <= 20 && dist != 0.0){
+            *state_ = STOPPED;
+        }
+    }
+
     static uint8_t oldPattern = 0;
     static uint32_t crossStart = 0;     // hvornår begyndte 111?
     static bool crossHandled = false;   // er dette kryds behandlet?
