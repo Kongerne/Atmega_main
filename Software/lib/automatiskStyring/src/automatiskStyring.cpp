@@ -15,8 +15,8 @@ namespace LDSPattern
 }
 
 //ctor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS) 
-            : state_(s),  IF_motorDrive_(md), LDS_(LDS) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL) {}
 
 void automatiskStyring::stop() {
     //do stopped type shit
