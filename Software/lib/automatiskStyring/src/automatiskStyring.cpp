@@ -17,6 +17,7 @@ namespace LDSPattern
 // Kan sættes af anden kode, før bilen når en afkørsel
 bool turnAtNextJunction = true;     // true til test
 static bool inDriveway = false;     // er bilen i afkørslen?
+bool containerDone = false; 
 
 //ctor
 automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL) 
@@ -41,31 +42,54 @@ void automatiskStyring::stop() {
 }
 
 void automatiskStyring::followLine() {
-    static unsigned long lastSendTime = 0;
-    static unsigned long ULIntervalMs = 200;
+    constexpr uint32_t UL_INTERVAL_MS  = 200;
+    constexpr uint32_t CROSS_WINDOW_MS = 60;    // skal tunes
 
-    unsigned long now = millis();
-    if(now - lastSendTime >= ULIntervalMs){
-        lastSendTime = now;
-        double dist = UL_->get_distance();
-        if(dist <= 20 && dist != 0.0){
-            *state_ = STOPPED;
+    static uint32_t lastUlTime  = 0;
+    static uint32_t leftSeenAt  = 0;    // hvornår så venstre føler tape?
+    static uint32_t rightSeenAt = 0;    // hvornår så højre føler tape?
+    static bool crossHandled    = false;
+
+    // Ultralyd: spand tæt på?
+    if (millis() - lastUlTime >= UL_INTERVAL_MS) {
+        lastUlTime = millis();
+        const double dist = UL_->get_distance();
+        if (dist <= 20 && dist != 0.0) {
+            IF_motorDrive_->stopMotors();
+            *state_ = inDriveway ? AT_CONTAINER : STOPPED;
             return;
         }
     }
 
-    static uint32_t crossStart = 0;     // hvornår begyndte 111?
-    static bool crossHandled = false;   // er dette kryds behandlet?
-
     LDS_->update();
+    const uint8_t p = LDS_->getPattern();
+    const uint32_t t = millis();
 
-    if (LDS_->getPattern() != LDSPattern::CROSSROAD) {
-        crossStart = 0;
+    if (p & 0b100) leftSeenAt = t;
+    if (p & 0b001) rightSeenAt = t;
+
+    // Kryds: venstre og højre føler har begge set tape inden for kort tid
+    const bool bothSeen =
+        leftSeenAt != 0 && rightSeenAt != 0 &&
+        (t - leftSeenAt) <= CROSS_WINDOW_MS &&
+        (t - rightSeenAt) <= CROSS_WINDOW_MS;
+
+    if (bothSeen && !crossHandled) {
+        crossHandled = true;
+        leftSeenAt = 0;
+        rightSeenAt = 0;
+
+        if (turnAtNextJunction && !inDriveway) {
+            turnAtNextJunction = false;
+            *state_ = TURNING_LEFT_AT_JUNCTION;
+            return;
+        }
+    }
+    if (!bothSeen) {
         crossHandled = false;
     }
 
-    switch (LDS_->getPattern())
-    {
+    switch (p) {
         case LDSPattern::STRAIGHT:
             IF_motorDrive_->driveStraight();
             digitalWrite(PIN_PC4, LOW);
@@ -113,30 +137,13 @@ void automatiskStyring::followLine() {
             // ellers fortsætter seneste motorkommando
             break;
 
-        case LDSPattern::CROSSROAD: {
-            constexpr uint32_t CROSS_CONFIRM_MS = 10;   // skal tunes
-
-            if (crossStart == 0) {
-                crossStart = millis();
-            } else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
-                crossHandled = true;
-
-                // TEST: vis, at et kryds er godkendt
-                digitalWrite(PIN_PC4, HIGH);
-                digitalWrite(PIN_PC5, HIGH);
-                digitalWrite(PIN_PC6, HIGH);
-
-                if (turnAtNextJunction) {
-                    turnAtNextJunction = false;
-                    *state_ = TURNING_LEFT_AT_JUNCTION;
-                } else {
-                    IF_motorDrive_->driveStraight();
-                }
-            }
+        case LDSPattern::CROSSROAD:
+            digitalWrite(PIN_PC4, HIGH);
+            digitalWrite(PIN_PC5, HIGH);
+            digitalWrite(PIN_PC6, HIGH);
+            IF_motorDrive_->driveStraight();
             break;
-        }
     }
-    oldPattern = LDS_->getPattern();
 }
 
 void automatiskStyring::followLineBackwards() {
@@ -146,6 +153,7 @@ void automatiskStyring::followLineBackwards() {
     static uint32_t lostStart = 0;   // hvornår forsvandt tapen?
 
     LDS_->update();
+
     const uint8_t p = LDS_->getPattern();
 
     // LED'erne viser, hvad sensoren ser
@@ -181,7 +189,7 @@ void automatiskStyring::followLineBackwards() {
             }
             break;
 
-        case LDSPattern::CROSSROAD:     // ude af afkørslen
+            case LDSPattern::CROSSROAD:     // ude af afkørslen
             IF_motorDrive_->stopMotors();
             tapeSeen = false;
             lostStart = 0;
@@ -191,7 +199,34 @@ void automatiskStyring::followLineBackwards() {
 }
 
 void automatiskStyring::atContainer() {
-    //do UC2, opsamler affaldsbeholder
+    constexpr bool TEST_MODE = true;            // false, når opsamlingskoden er klar
+    constexpr uint32_t TEST_TIME_MS = 5000;     // simuleret opsamling og tømning
+
+    static bool waiting = false;
+    static uint32_t waitStart = 0;
+
+    IF_motorDrive_->stopMotors();
+
+    if (!waiting) {             // køres én gang ved ankomst
+        waiting = true;
+        waitStart = millis();
+        containerDone = false;
+        // Start opsamlingen her
+    }
+
+    // Alle LED'er blinker, mens den venter
+    const uint8_t led = ((millis() / 250) % 2) ? HIGH : LOW;
+    digitalWrite(PIN_PC4, led);
+    digitalWrite(PIN_PC5, led);
+    digitalWrite(PIN_PC6, led);
+
+    const bool testDone = TEST_MODE && (millis() - waitStart >= TEST_TIME_MS);
+
+    if (containerDone || testDone) {
+        waiting = false;
+        containerDone = false;
+        *state_ = FOLLOWING_LINE_BACKWARDS;
+    }
 }
 
 void automatiskStyring::turnRightAtJunction() {
