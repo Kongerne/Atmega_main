@@ -74,7 +74,7 @@ ISR(PCINT0_vect)
 }
 
 //Constructor
-IF_GribeArm::IF_GribeArm(){
+void IF_GribeArm::begin(){
 
     //Retning pins som output
     DDRE |= (1 << AIN1_K) | (1 << STBY_arm);

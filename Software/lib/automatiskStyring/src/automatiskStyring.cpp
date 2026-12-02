@@ -168,9 +168,9 @@ void automatiskStyring::followLineBackwards() {
         case LDSPattern::HARD_RIGHT: IF_motorDrive_->turnRightBack();     break;
 
         case LDSPattern::LOST:
-            //if (!tapeSeen) {
-               // IF_motorDrive_->driveStraightBack();    // bak hen til tapen
-           // }
+            if (!tapeSeen) {
+                IF_motorDrive_->driveStraightBack();    // bak hen til tapen
+            }
             // ellers fortsætter seneste bakkommando
 
             if (lostStart == 0) {
@@ -184,6 +184,7 @@ void automatiskStyring::followLineBackwards() {
             break;
 
             case LDSPattern::CROSSROAD:     // ude af afkørslen
+            delay(500);                 // skal tunes - Tid den drejer på stedet, før den kører fremad
             IF_motorDrive_->stopMotors();
             tapeSeen = false;
             lostStart = 0;

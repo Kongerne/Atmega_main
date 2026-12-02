@@ -23,21 +23,26 @@ IF_arduino pi;
 
 void setup(){
     //setup pins, clock, uart, etc.
-    motorDrive.init();
-    lds.begin();
-    UL.setup();
     noInterrupts();
     CLKPR = _BV(CLKPCE);
     CLKPR = 0;
-    interrupts();   
+    interrupts();
+
+    motorDrive.init();
+    lds.begin();
     pi.begin();
+    UL.setup();
+    arm.begin();    // dit funktionsnavn
 }
 
 void loop(){
     //setup(); // Call setup() to initialize the system
 
-
-
+    /*while(true){
+        pi.sendJunction(true); // Send junction status to Raspberry Pi
+        delay(2000); // Delay for 100 milliseconds
+    }*/
+    
     switch(carState){
         case STOPPED:
             autoStyring.stop();
@@ -63,7 +68,7 @@ void loop(){
             break;
         }
 
-        
+
         
     //IF_raspberry.readToBuffer()
 

@@ -6,6 +6,11 @@ namespace {
     constexpr uint8_t scaleToEightyPercent(uint8_t value) {
     return static_cast<uint8_t>((static_cast<uint16_t>(value) * 8U) / 10U);
     }
+
+    // Skalerer 8-bit hastighed til 50% med heltalsregning (undgår floating-point på AVR)
+    constexpr uint8_t scaleToFiftyPercent(uint8_t value) {
+    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 5U) / 10U);
+    }
 }
   
 void IF_motorDrive::init() {
@@ -77,7 +82,7 @@ void IF_motorDrive::turnLeft() {
 // Drejer til venstre ved at stoppe venstre hjul og køre højre hjul fremad
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setLeftPwm(0);
+setLeftPwm(scaleToFiftyPercent(m_speedLeft));
 setRightPwm(m_speedRight);
 }
   
@@ -85,7 +90,7 @@ void IF_motorDrive::turnRight() {
 // Drejer til højre ved at køre venstre hjul fremad og stoppe højre hjul
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setRightPwm(0);
+setRightPwm(scaleToFiftyPercent(m_speedRight));
 setLeftPwm(m_speedLeft);
 }
   
@@ -128,14 +133,14 @@ void IF_motorDrive::turnRightAtJunction() {
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
 setLeftPwm(m_speedLeft);
-setRightPwm(0);
+setRightPwm(scaleToFiftyPercent(m_speedRight));
 }
   
 void IF_motorDrive::turnLeftAtJunction() {
 // Drejer på stedet til venstre: venstre bagud, højre fremad
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setLeftPwm(0);
+setLeftPwm(scaleToFiftyPercent(m_speedLeft));
 setRightPwm(m_speedRight);
 }
   

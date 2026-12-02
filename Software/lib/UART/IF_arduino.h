@@ -48,6 +48,8 @@ enum ErrorCode : uint8_t {
 };
 
 enum SubCmd : uint8_t {
+    // SYS_DRIVE
+    SUB_JUNCTION_DECISION = 0x01,
     // SYS_SENSOR
     SUB_DATA              = 0x01,   // eksisterende: data[0..1] = afstand i cm, MSB først
     SUB_JUNCTION          = 0x02,   // eksisterende: data[0] != 0 betyder i kryds
@@ -68,6 +70,7 @@ enum SubCmd : uint8_t {
 
     // SYS_SYSTEM
     SUB_STATUS            = 0x01    // eksisterende: data[0] = CollectionStatus
+ 
 };
 
 enum class CollectionStatus : uint8_t {

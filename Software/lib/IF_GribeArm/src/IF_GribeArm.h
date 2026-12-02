@@ -6,7 +6,8 @@
 class IF_GribeArm
 {
 public:
-    IF_GribeArm();
+    IF_GribeArm() {}
+    void begin();
 
     bool home_M(uint8_t speed);                   //kaldes i setup når bilen startes, retunere true når den er færdig
     bool home_K(uint8_t speed);                   //kaldes i setup når bilen startes, retunere true når den er færdig
