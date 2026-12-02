@@ -43,12 +43,12 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     constexpr uint32_t UL_INTERVAL_MS  = 200;
-    constexpr uint32_t CROSS_WINDOW_MS = 60;    // skal tunes
 
     static uint32_t lastUlTime  = 0;
-    static uint32_t leftSeenAt  = 0;    // hvornår så venstre føler tape?
-    static uint32_t rightSeenAt = 0;    // hvornår så højre føler tape?
-    static bool crossHandled    = false;
+
+    constexpr uint32_t CROSS_CONFIRM_MS = 10;   // skal tunes
+    static uint32_t crossStart = 0;     // hvornår begyndte 111?
+    static bool crossHandled   = false; // er dette kryds behandlet?
 
     // Ultralyd: spand tæt på?
     if (millis() - lastUlTime >= UL_INTERVAL_MS) {
@@ -63,29 +63,9 @@ void automatiskStyring::followLine() {
 
     LDS_->update();
     const uint8_t p = LDS_->getPattern();
-    const uint32_t t = millis();
 
-    if (p & 0b100) leftSeenAt = t;
-    if (p & 0b001) rightSeenAt = t;
-
-    // Kryds: venstre og højre føler har begge set tape inden for kort tid
-    const bool bothSeen =
-        leftSeenAt != 0 && rightSeenAt != 0 &&
-        (t - leftSeenAt) <= CROSS_WINDOW_MS &&
-        (t - rightSeenAt) <= CROSS_WINDOW_MS;
-
-    if (bothSeen && !crossHandled) {
-        crossHandled = true;
-        leftSeenAt = 0;
-        rightSeenAt = 0;
-
-        if (turnAtNextJunction && !inDriveway) {
-            turnAtNextJunction = false;
-            *state_ = TURNING_LEFT_AT_JUNCTION;
-            return;
-        }
-    }
-    if (!bothSeen) {
+    if (p != LDSPattern::CROSSROAD) {
+        crossStart = 0;
         crossHandled = false;
     }
 
@@ -141,6 +121,18 @@ void automatiskStyring::followLine() {
             digitalWrite(PIN_PC4, HIGH);
             digitalWrite(PIN_PC5, HIGH);
             digitalWrite(PIN_PC6, HIGH);
+
+            if (crossStart == 0) {
+                crossStart = millis();
+            } else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
+                crossHandled = true;
+
+                if (turnAtNextJunction && !inDriveway) {
+                    turnAtNextJunction = false;
+                    *state_ = TURNING_LEFT_AT_JUNCTION;
+                    return;
+                }
+            }
             IF_motorDrive_->driveStraight();
             break;
     }
@@ -242,7 +234,7 @@ void automatiskStyring::turnRightAtJunction() {
     inDriveway = false;
     
     *state_ = FOLLOWING_LINE;
-}
+} 
 
 void automatiskStyring::turnLeftAtJunction() {
     IF_motorDrive_->turnLeftAtJunction();
