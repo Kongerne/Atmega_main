@@ -26,7 +26,7 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_u
 void automatiskStyring::stop() {
     IF_motorDrive_->stopMotors();
     double dist = UL_->get_distance();
-    if(dist <= 15 && dist != 0.0)
+    if(dist <= 17 && dist != 0.0)
     {
         digitalWrite(PIN_PC4, HIGH);
         digitalWrite(PIN_PC5, HIGH);
@@ -53,7 +53,7 @@ void automatiskStyring::followLine() {
     if (millis() - lastUlTime >= UL_INTERVAL_MS) {
         lastUlTime = millis();
         const double dist = UL_->get_distance();
-        if (dist <= 18 && dist != 0.0) {
+        if (dist <= 15 && dist != 0.0) {
             IF_motorDrive_->stopMotors();
             *state_ = inDriveway ? AT_CONTAINER : STOPPED;
             return;
@@ -169,9 +169,9 @@ void automatiskStyring::followLineBackwards() {
         case LDSPattern::HARD_RIGHT: IF_motorDrive_->turnRightBack();     break;
 
         case LDSPattern::LOST:
-            if (!tapeSeen) {
-                IF_motorDrive_->driveStraightBack();    // bak hen til tapen
-            }
+            //if (!tapeSeen) {
+               // IF_motorDrive_->driveStraightBack();    // bak hen til tapen
+           // }
             // ellers fortsætter seneste bakkommando
 
             if (lostStart == 0) {
@@ -207,8 +207,8 @@ void automatiskStyring::atContainer() {
     arm_->putDownContainer();
     delay(2000);
     arm_->gripContainer();
-    delay(2000);
-    arm_->liftContainer(100);
+    delay(1000);
+    arm_->liftContainer(150);
     delay(2000);
     arm_->shakeContainer();
     delay(2000);
