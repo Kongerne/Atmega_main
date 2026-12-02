@@ -5,6 +5,7 @@
 #include "IF_ul.h"
 #include "IF_arduino.h"
 #include <Arduino.h>
+#include "IF_GribeArm.h"
 
 
 #define WHEEL_SPEED 100 //wheel speed 100/255
@@ -14,7 +15,8 @@ state carState = FOLLOWING_LINE;
 IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
 LDS lds(PIN_PA5, PIN_PA6, PIN_PA7);
 IF_ultralyd UL;
-automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL);
+IF_GribeArm arm;
+automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm);
 IF_arduino pi;
 
 
@@ -32,18 +34,10 @@ void setup(){
 }
 
 void loop(){
-    setup(); // Call setup() to initialize the system
-
-    while(true){
-        pi.sendJunction(true); // Send junction status to Raspberry Pi
-        delay(2000); // Delay for 100 milliseconds
-    }
-    
+    //setup(); // Call setup() to initialize the system
 
 
 
-
-/*
     switch(carState){
         case STOPPED:
             autoStyring.stop();
@@ -69,7 +63,7 @@ void loop(){
             break;
         }
 
-        */
+        
         
     //IF_raspberry.readToBuffer()
 
