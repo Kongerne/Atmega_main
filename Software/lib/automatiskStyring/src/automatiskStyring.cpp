@@ -20,13 +20,13 @@ static bool inDriveway = false;     // er bilen i afkørslen?
 bool containerDone = false; 
 
 //ctor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL) 
-            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL, IF_GribeArm* arm) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL), arm_(arm) {}
 
 void automatiskStyring::stop() {
     IF_motorDrive_->stopMotors();
     double dist = UL_->get_distance();
-    if(dist <= 20 && dist != 0.0)
+    if(dist <= 15 && dist != 0.0)
     {
         digitalWrite(PIN_PC4, HIGH);
         digitalWrite(PIN_PC5, HIGH);
@@ -43,18 +43,17 @@ void automatiskStyring::stop() {
 
 void automatiskStyring::followLine() {
     constexpr uint32_t UL_INTERVAL_MS  = 200;
-
     static uint32_t lastUlTime  = 0;
 
-    constexpr uint32_t CROSS_CONFIRM_MS = 10;   // skal tunes
+    constexpr uint32_t CROSS_CONFIRM_MS = 10; // skal tunes
     static uint32_t crossStart = 0;     // hvornår begyndte 111?
-    static bool crossHandled   = false; // er dette kryds behandlet?
+    static bool crossHandled = false;   // er dette kryds behandlet?
 
     // Ultralyd: spand tæt på?
     if (millis() - lastUlTime >= UL_INTERVAL_MS) {
         lastUlTime = millis();
         const double dist = UL_->get_distance();
-        if (dist <= 20 && dist != 0.0) {
+        if (dist <= 18 && dist != 0.0) {
             IF_motorDrive_->stopMotors();
             *state_ = inDriveway ? AT_CONTAINER : STOPPED;
             return;
@@ -69,7 +68,7 @@ void automatiskStyring::followLine() {
         crossHandled = false;
     }
 
-    switch (p) {
+    switch (p){
         case LDSPattern::STRAIGHT:
             IF_motorDrive_->driveStraight();
             digitalWrite(PIN_PC4, LOW);
@@ -117,16 +116,18 @@ void automatiskStyring::followLine() {
             // ellers fortsætter seneste motorkommando
             break;
 
-        case LDSPattern::CROSSROAD:
-            digitalWrite(PIN_PC4, HIGH);
-            digitalWrite(PIN_PC5, HIGH);
-            digitalWrite(PIN_PC6, HIGH);
+        case LDSPattern::CROSSROAD: 
+            // TEST: vis, at den er ved et kryds
+                digitalWrite(PIN_PC4, HIGH);
+                digitalWrite(PIN_PC5, HIGH);
+                digitalWrite(PIN_PC6, HIGH);
 
             if (crossStart == 0) {
                 crossStart = millis();
-            } else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
+            } 
+            else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;
-
+                
                 if (turnAtNextJunction && !inDriveway) {
                     turnAtNextJunction = false;
                     *state_ = TURNING_LEFT_AT_JUNCTION;
@@ -135,7 +136,8 @@ void automatiskStyring::followLine() {
             }
             IF_motorDrive_->driveStraight();
             break;
-    }
+
+        }
 }
 
 void automatiskStyring::followLineBackwards() {
@@ -191,20 +193,6 @@ void automatiskStyring::followLineBackwards() {
 }
 
 void automatiskStyring::atContainer() {
-    constexpr bool TEST_MODE = true;            // false, når opsamlingskoden er klar
-    constexpr uint32_t TEST_TIME_MS = 5000;     // simuleret opsamling og tømning
-
-    static bool waiting = false;
-    static uint32_t waitStart = 0;
-
-    IF_motorDrive_->stopMotors();
-
-    if (!waiting) {             // køres én gang ved ankomst
-        waiting = true;
-        waitStart = millis();
-        containerDone = false;
-        // Start opsamlingen her
-    }
 
     // Alle LED'er blinker, mens den venter
     const uint8_t led = ((millis() / 250) % 2) ? HIGH : LOW;
@@ -212,18 +200,30 @@ void automatiskStyring::atContainer() {
     digitalWrite(PIN_PC5, led);
     digitalWrite(PIN_PC6, led);
 
-    const bool testDone = TEST_MODE && (millis() - waitStart >= TEST_TIME_MS);
+    arm_->home_K(230);
+    arm_->home_M(80);
+    delay(2000);
+    arm_->putDownContainer();
+    delay(2000);
+    arm_->gripContainer();
+    delay(2000);
+    arm_->liftContainer(100);
+    delay(2000);
+    arm_->shakeContainer();
+    delay(2000);
+    arm_->putDownContainer();
+    delay(2000);
+    arm_->releaseContainer(230);
+    delay(2000);
+    arm_->home_M(80);
+    
+    *state_ = FOLLOWING_LINE_BACKWARDS;
 
-    if (containerDone || testDone) {
-        waiting = false;
-        containerDone = false;
-        *state_ = FOLLOWING_LINE_BACKWARDS;
-    }
 }
 
 void automatiskStyring::turnRightAtJunction() {
     IF_motorDrive_->turnRightAtJunction();
-    delay(200);                 // skal tunes - Tid den drejer på stedet, før den kører fremad
+    delay(500);                 // skal tunes - Tid den drejer på stedet, før den kører fremad
 
     do {
         LDS_->update();
@@ -238,7 +238,7 @@ void automatiskStyring::turnRightAtJunction() {
 
 void automatiskStyring::turnLeftAtJunction() {
     IF_motorDrive_->turnLeftAtJunction();
-    delay(950);
+    delay(800);
     IF_motorDrive_->driveStraight();
     inDriveway = true;
 

@@ -3,10 +3,11 @@
 #include "IF_motorDriver.h"
 #include "LDS.hpp"
 #include "IF_ul.h"
+#include "IF_GribeArm.h"
 
 class automatiskStyring{
     public:
-        automatiskStyring(state*, IF_motorDrive*, LDS*, IF_ultralyd*); //ctor
+        automatiskStyring(state*, IF_motorDrive*, LDS*, IF_ultralyd*, IF_GribeArm*); //ctor
 
         //functions to execute depending on current state
         void stop();
@@ -21,6 +22,8 @@ class automatiskStyring{
         IF_motorDrive* IF_motorDrive_;
         LDS* LDS_;
         IF_ultralyd* UL_;
+        IF_GribeArm* arm_;
+
 
 };
 
