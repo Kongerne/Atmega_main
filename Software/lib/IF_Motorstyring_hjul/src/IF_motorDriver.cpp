@@ -82,7 +82,7 @@ void IF_motorDrive::turnLeft() {
 // Drejer til venstre ved at stoppe venstre hjul og køre højre hjul fremad
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setLeftPwm(scaleToFiftyPercent(m_speedLeft));
+setLeftPwm(0);
 setRightPwm(m_speedRight);
 }
   
@@ -90,7 +90,7 @@ void IF_motorDrive::turnRight() {
 // Drejer til højre ved at køre venstre hjul fremad og stoppe højre hjul
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setRightPwm(scaleToFiftyPercent(m_speedRight));
+setRightPwm(0);
 setLeftPwm(m_speedLeft);
 }
   
@@ -133,14 +133,14 @@ void IF_motorDrive::turnRightAtJunction() {
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
 setLeftPwm(m_speedLeft);
-setRightPwm(scaleToFiftyPercent(m_speedRight));
+setRightPwm(0);
 }
   
 void IF_motorDrive::turnLeftAtJunction() {
 // Drejer på stedet til venstre: venstre bagud, højre fremad
 setLeftDirection(Dir::Forward);
 setRightDirection(Dir::Forward);
-setLeftPwm(scaleToFiftyPercent(m_speedLeft));
+setLeftPwm(0);
 setRightPwm(m_speedRight);
 }
   
