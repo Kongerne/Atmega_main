@@ -225,7 +225,7 @@ void automatiskStyring::followLineBackwards() {
     IF_motorDrive_->setSpeedRight(50); //Justerbar hastighed under bak
     IF_motorDrive_->driveStraightBack();
     
-    delay(5000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
+    delay(7000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
     IF_motorDrive_->setSpeedLeft(100);  //Justerbar hastighed under bakning
     IF_motorDrive_->setSpeedRight(100); //Justerbar hastighed under bak
     IF_motorDrive_->driveStraightBack(); // start bakning*/
