@@ -17,7 +17,7 @@ public:
     void putDownContainer();
     void releaseContainer(uint8_t speed);
 
-//private: 
+private: 
     void setMotorM(int16_t speed); // -255..255, arm
     void setMotorK(int16_t speed); // -255..255, klo
     int32_t getPosM();             // læsning af encoder på motor

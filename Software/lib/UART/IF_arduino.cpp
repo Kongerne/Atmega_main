@@ -11,6 +11,7 @@ void IF_arduino::begin(unsigned long baud) {
 // Modtager data fra Pi og returnerer sand, hvis en gyldig pakke blev modtaget
 bool IF_arduino::receiveDataAtMega() { return parseAndValidate(); }
 
+
 /*
 // Venter på svar fra ATmega. Returnerer sand, hvis en pakke med det ønskede system og subCmd modtages inden for timeout.
 bool IF_arduino::waitForResponse(uint8_t system, uint8_t subCmd, unsigned long timeoutMs) {
@@ -23,7 +24,8 @@ bool IF_arduino::waitForResponse(uint8_t system, uint8_t subCmd, unsigned long t
     }
     return false;
 }
-*/
+    */
+
 
 /*
 // Sender en forespørgsel om at hente en samling fra ATmega
@@ -268,19 +270,44 @@ void IF_arduino::requestRFIDChip(const uint8_t *data, uint8_t len) {
 
 
 // Afstand fra ultralyd. MSB først, så Pi'en kan samle den igen.
-void IF_arduino::sendULData(uint16_t distanceCm) {
-    uint8_t d[2] = { (uint8_t)(distanceCm >> 8), (uint8_t)(distanceCm & 0xFF) };
-    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 2);
+void IF_arduino::sendData(uint16_t distanceCm, uint8_t IR_status, const char* RFID_uid) {
+    uint8_t d[10];
+
+    if(RFID_uid == nullptr) {
+        DBG("Invalid RFID UID");
+        return;
+    }
+
+    d[0] = distanceCm >> 8;
+    d[1] = distanceCm & 0xFF;
+    d[2] = IR_status;
+
+    for(uint8_t i = 0; i < 7; i++) {
+        if(RFID_uid[i] == '\0') {
+            DBG("Invalid RFID UID length");
+            return;
+        }
+        d[3 + i] = static_cast<uint8_t>(RFID_uid[i]);
+    }
+    if(RFID_uid[7] != '\0') {
+        DBG("Invalid RFID UID length");
+        return;
+    }
+
+    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 10);
 }
+
 
 void IF_arduino::sendJunction(bool atJunction) {
     uint8_t d = atJunction ? 1 : 0;
     sendDataAtMega(SYS_SENSOR, SUB_JUNCTION, &d, 1);
 }
 
+
 void IF_arduino::sendRFIDUid(const uint8_t* uid, uint8_t len) {
-    sendDataAtMega(SYS_RFID, SUB_RFID_UID, uid, len);
+    sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST , uid, len);
 }
+
 
 void IF_arduino::sendStatus(CollectionStatus status) {
     uint8_t d = static_cast<uint8_t>(status);
