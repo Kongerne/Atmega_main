@@ -23,6 +23,9 @@ constexpr uint8_t NUM_JUNCTIONS = 5;   //Antal indkørsler til afkørslen
 uint8_t routeMask = 0b00000;
 uint8_t junctionIndex = 0;      // hvilket kryds er næste?
 
+int UARTBLOCK = 500;
+
+
 //Max distance for UL sensor to detect container
 constexpr double MAX_CONTAINER_DISTANCE = 16.5; // cm
 
@@ -65,6 +68,7 @@ void automatiskStyring::followLine() {
     constexpr uint32_t CROSS_CONFIRM_MS = 30; // hvor længe kryds skal ses, før det behandles (Justerbar)
     static uint32_t crossStart = 0;     // hvornår begyndte 111 timer (111 = kryds)
     static bool crossHandled = false;   // er dette kryds behandlet?
+    static uint8_t junctionRequestId = 0;
 
     static uint32_t lostMainStart = 0;      // hvornår forsvandt tapen på hovedvejen?
     constexpr uint32_t LOST_MAIN_TIMEOUT_MS = 1500;   //Justerbar timeout for, hvor længe tapen skal være væk, før bilen stopper
@@ -164,32 +168,50 @@ void automatiskStyring::followLine() {
             } // ellers er krydsStart allerede sat, og vi venter på at CROSS_CONFIRM_MS er gået
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
-                pi_->sendDataAtMega(SYS_STATE, SUB_JUNCTION_REQUEST, nullptr, 0);
+                const uint8_t requestId = junctionRequestId++;
+                const uint8_t requestData[] = {requestId};
                 bool enter = false;
-                const uint32_t responseStart = millis();
+                bool responseReceived = false;
 
-                while (millis() - responseStart < 250) {
-                    if(pi_->receiveDataAtMega()) {
-                        int rxSystem = pi_->getRxSystem();
-                        int rxSubCmd = pi_->getRxSubCmd();
+                for (uint8_t attempt = 0; attempt < 3 && !responseReceived; ++attempt) {
+                    pi_->sendDataAtMega(
+                        SYS_STATE, SUB_JUNCTION_REQUEST, requestData, sizeof(requestData));
+                    const uint32_t responseStart = millis();
 
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_ROUTE_FINISHED) {
+                    while (millis() - responseStart < UARTBLOCK) {
+                        if (pi_->receiveDataAtMega()) {
+                            const int rxSystem = pi_->getRxSystem();
+                            const int rxSubCmd = pi_->getRxSubCmd();
+
+                            if (rxSystem == SYS_STATE && rxSubCmd == SUB_ROUTE_FINISHED &&
+                                pi_->getRxLen() >= 1 && pi_->getRxData()[0] == requestId) {
+                                pi_->clearPacket();
+                                IF_motorDrive_->stopMotors();
+                                *state_ = STOPPED;
+                                return;
+                            }
+
+                            if (rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE &&
+                                pi_->getRxLen() >= 2 && pi_->getRxData()[0] == requestId) {
+                                enter = pi_->getRxData()[1] != 0;
+                                responseReceived = true;
+                            }
                             pi_->clearPacket();
-                            IF_motorDrive_->stopMotors();
-                            *state_ = STOPPED;
-                            return;
-                        }
 
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE) {
-                            enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
-                            pi_->clearPacket();
-                            break;
+                            if (responseReceived) {
+                                break;
+                            }
                         }
-                        pi_->clearPacket();
+                        delay(2);
                     }
-                    delay(2);
                 }
 
+                if (!responseReceived) {
+                    DBG("Junction response timeout after retries");
+                    IF_motorDrive_->stopMotors();
+                    *state_ = STOPPED;
+                    return;
+                }
 
                 
                 
@@ -297,24 +319,35 @@ void automatiskStyring::atContainer() {
                 uidBytes[byteIndex] = static_cast<uint8_t>(strtoul(hexPair, nullptr, 16));
             }
 
-            pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
-                bool enter = false;
+            bool enter = false;
+            bool responseReceived = false;
+
+            for (uint8_t attempt = 0; attempt < 3 && !responseReceived; ++attempt) {
+                pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
                 const uint32_t responseStart = millis();
 
-                while (millis() - responseStart < 250) {
-                    if(pi_->receiveDataAtMega()) {
+                while (millis() - responseStart < UARTBLOCK) {
+                    if (pi_->receiveDataAtMega()) {
                         int rxSystem = pi_->getRxSystem();
                         int rxSubCmd = pi_->getRxSubCmd();
 
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_RFID_RESPONSE) {
+                        if (rxSystem == SYS_STATE && rxSubCmd == SUB_RFID_RESPONSE) {
                             enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
-                            pi_->clearPacket();
-                            break;
+                            responseReceived = true;
                         }
                         pi_->clearPacket();
+
+                        if (responseReceived) {
+                            break;
+                        }
                     }
                     delay(2);
                 }
+            }
+
+            if (!responseReceived) {
+                DBG("RFID response timeout after retries");
+            }
 
             if(enter){
                 arm_->liftContainer(150);

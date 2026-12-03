@@ -40,6 +40,8 @@ void setup(){
     pi.begin();
     UL.setup();
     arm.begin();    // dit funktionsnavn
+    arm.home_K(200);
+    arm.home_M(100);
     rfid.begin();
 }
 
@@ -125,8 +127,6 @@ void loop(){
             }
             
         if(rxSystem == SYS_MANUEL_ARM) {
-            arm.home_K(200); // Home the arm before executing any commands
-            arm.home_M(100); // Home the arm before executing any commands
             switch(rxSubCmd) {
                 case SUB_ARM_UP:
                     arm.liftContainer(100); // Move arm up

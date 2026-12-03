@@ -59,7 +59,7 @@ enum SubCmd : uint8_t {
     SUB_JUNCTION          = 0x02,   // eksisterende: data[0] != 0 betyder i kryds
     SUB_UL_REQUEST        = 0x03,   // gammel: forespørgsel om ultralyd
     SUB_UL_RESPONSE       = 0x04,   // gammel: svar, data[0..1] = afstand i cm
-    SUB_JUNCTION_RESPONSE = 0x06,   // gammel: svar, data[0] != 0 betyder i kryds
+    SUB_JUNCTION_RESPONSE = 0x06,   // data[0] = request-ID, data[1] = pickup-beslutning
 
     // SYS_RFID
     SUB_RFID_UID          = 0x01,   // eksisterende: data = chip-UID
@@ -68,14 +68,14 @@ enum SubCmd : uint8_t {
 
     // SYS_STATE
     SUB_PICKUP_REQUEST    = 0x01,
-    SUB_JUNCTION_REQUEST = 0x02,
+    SUB_JUNCTION_REQUEST = 0x02,   // data[0] = request-ID
     SUB_MANUEL_SCREEN = 0x03,
     SUB_AUTO_SCREEN = 0x04,
     SUB_TERMINAL_SCREEN = 0x05,
     SUB_MANUEL_STATE = 0x06,
     SUB_AUTO_STATE = 0x07,
     SUB_READY_TO_DRIVE = 0x08,
-    SUB_ROUTE_FINISHED = 0x09,
+    SUB_ROUTE_FINISHED = 0x09,     // data[0] = request-ID ved junction-svar
 
     // SYS_MANUEL_DRIVE
     SUB_STOP = 0x01,
