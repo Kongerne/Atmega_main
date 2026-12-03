@@ -174,10 +174,19 @@ void automatiskStyring::followLine() {
                         int rxSystem = pi_->getRxSystem();
                         int rxSubCmd = pi_->getRxSubCmd();
 
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE) {
-                            enter = (pi_->getRxData()[0] != 0);
-                            break; // Vi har modtaget svaret, så vi kan afslutte loopet
+                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_ROUTE_FINISHED) {
+                            pi_->clearPacket();
+                            IF_motorDrive_->stopMotors();
+                            *state_ = STOPPED;
+                            return;
                         }
+
+                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE) {
+                            enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
+                            pi_->clearPacket();
+                            break;
+                        }
+                        pi_->clearPacket();
                     }
                 }
 
@@ -299,9 +308,11 @@ void automatiskStyring::atContainer() {
                         int rxSubCmd = pi_->getRxSubCmd();
 
                         if(rxSystem == SYS_STATE && rxSubCmd == SUB_RFID_RESPONSE) {
-                            enter = (pi_->getRxData()[0] != 0);
-                            break; // Vi har modtaget svaret, så vi kan afslutte loopet
+                            enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
+                            pi_->clearPacket();
+                            break;
                         }
+                        pi_->clearPacket();
                     }
                 }
 

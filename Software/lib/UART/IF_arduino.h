@@ -55,7 +55,7 @@ enum SubCmd : uint8_t {
     // SYS_DRIVE
     SUB_JUNCTION_DECISION = 0x01,
     // SYS_SENSOR
-    SUB_DATA              = 0x01,   // eksisterende: data[0..1] = afstand i cm, MSB først
+    SUB_DATA              = 0x01,   // distance [0..1], IR [2], optional binary RFID UID [3..]
     SUB_JUNCTION          = 0x02,   // eksisterende: data[0] != 0 betyder i kryds
     SUB_UL_REQUEST        = 0x03,   // gammel: forespørgsel om ultralyd
     SUB_UL_RESPONSE       = 0x04,   // gammel: svar, data[0..1] = afstand i cm
@@ -75,7 +75,7 @@ enum SubCmd : uint8_t {
     SUB_MANUEL_STATE = 0x06,
     SUB_AUTO_STATE = 0x07,
     SUB_READY_TO_DRIVE = 0x08,
-    SUB_RUTE_FINISHED = 0x09,
+    SUB_ROUTE_FINISHED = 0x09,
 
     // SYS_MANUEL_DRIVE
     SUB_STOP = 0x01,

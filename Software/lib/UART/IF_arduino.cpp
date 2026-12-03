@@ -271,30 +271,44 @@ void IF_arduino::requestRFIDChip(const uint8_t *data, uint8_t len) {
 
 // Afstand fra ultralyd. MSB først, så Pi'en kan samle den igen.
 void IF_arduino::sendData(uint16_t distanceCm, uint8_t IR_status, const char* RFID_uid) {
-    uint8_t d[10];
-
-    if(RFID_uid == nullptr) {
-        DBG("Invalid RFID UID");
-        return;
-    }
-
+    uint8_t d[MAX_DATA_LENGTH]{};
     d[0] = distanceCm >> 8;
     d[1] = distanceCm & 0xFF;
     d[2] = IR_status;
 
-    for(uint8_t i = 0; i < 7; i++) {
-        if(RFID_uid[i] == '\0') {
-            DBG("Invalid RFID UID length");
-            return;
+    uint8_t uidBytes = 0;
+    if (RFID_uid != nullptr) {
+        const auto hexNibble = [](char value) -> int {
+            if (value >= '0' && value <= '9') return value - '0';
+            if (value >= 'A' && value <= 'F') return value - 'A' + 10;
+            if (value >= 'a' && value <= 'f') return value - 'a' + 10;
+            return -1;
+        };
+
+        uint8_t charIndex = 0;
+        while (RFID_uid[charIndex] != '\0') {
+            if (charIndex >= 26 || RFID_uid[charIndex + 1] == '\0' ||
+                uidBytes >= MAX_DATA_LENGTH - 3) {
+                DBG("Invalid RFID UID length");
+                uidBytes = 0;
+                break;
+            }
+
+            const int high = hexNibble(RFID_uid[charIndex]);
+            const int low = hexNibble(RFID_uid[charIndex + 1]);
+            if (high < 0 || low < 0) {
+                DBG("Invalid RFID UID");
+                uidBytes = 0;
+                break;
+            }
+
+            d[3 + uidBytes] = static_cast<uint8_t>((high << 4) | low);
+            ++uidBytes;
+            charIndex += 2;
         }
-        d[3 + i] = static_cast<uint8_t>(RFID_uid[i]);
-    }
-    if(RFID_uid[7] != '\0') {
-        DBG("Invalid RFID UID length");
-        return;
     }
 
-    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 10);
+    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 3 + uidBytes);
 }
 
 

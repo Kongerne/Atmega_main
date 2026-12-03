@@ -50,6 +50,7 @@ void loop(){
     if (readyForData &&
         millis() - lastSensorSend > 1000)
     {
+        lds.update();
         pi.sendData(
             UL.get_distance(),
             lds.getPattern(),
@@ -73,7 +74,7 @@ void loop(){
                 readyForData = false; // Set the flag to indicate that data is ready to be sent
             }
             if(rxSubCmd == SUB_TERMINAL_SCREEN) {
-                readyForData = false; 
+                readyForData = true;
             }
             if(rxSubCmd == SUB_MANUEL_STATE) {
                 motorDrive.stopMotors(); // Stop the motors
@@ -83,7 +84,13 @@ void loop(){
                 carState = STOPPED; // Set the car state to automatic control
             }
             if(rxSubCmd == SUB_READY_TO_DRIVE) {
-                rtd = true; // Set the car state to automatic control
+                carState = FOLLOWING_LINE;
+                rtd = true;
+            }
+            if(rxSubCmd == SUB_ROUTE_FINISHED) {
+                motorDrive.stopMotors();
+                carState = STOPPED;
+                rtd = false;
             }
         }
 
