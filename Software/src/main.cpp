@@ -178,6 +178,7 @@ void loop(){
                     switch(carState){
                 case STOPPED:
                     autoStyring.stop();
+                    rtd = false;
                     break;
                 case FOLLOWING_LINE:
                     autoStyring.followLine();

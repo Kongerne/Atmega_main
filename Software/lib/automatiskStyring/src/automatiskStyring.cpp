@@ -166,10 +166,9 @@ void automatiskStyring::followLine() {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
                 pi_->sendDataAtMega(SYS_STATE, SUB_JUNCTION_REQUEST, nullptr, 0);
                 bool enter = false;
+                const uint32_t responseStart = millis();
 
-                for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
-                    delay(2); // Vent lidt for at give Arduino tid til at sende data
-
+                while (millis() - responseStart < 250) {
                     if(pi_->receiveDataAtMega()) {
                         int rxSystem = pi_->getRxSystem();
                         int rxSubCmd = pi_->getRxSubCmd();
@@ -188,6 +187,7 @@ void automatiskStyring::followLine() {
                         }
                         pi_->clearPacket();
                     }
+                    delay(2);
                 }
 
 
@@ -299,10 +299,9 @@ void automatiskStyring::atContainer() {
 
             pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
                 bool enter = false;
+                const uint32_t responseStart = millis();
 
-                for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
-                    delay(2); // Vent lidt for at give Arduino tid til at sende data
-
+                while (millis() - responseStart < 250) {
                     if(pi_->receiveDataAtMega()) {
                         int rxSystem = pi_->getRxSystem();
                         int rxSubCmd = pi_->getRxSubCmd();
@@ -314,6 +313,7 @@ void automatiskStyring::atContainer() {
                         }
                         pi_->clearPacket();
                     }
+                    delay(2);
                 }
 
             if(enter){
