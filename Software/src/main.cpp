@@ -10,6 +10,9 @@
 
 #define WHEEL_SPEED 100 //wheel speed 100/255
 
+// Global variables for routeMask and junctionIndex
+extern uint8_t routeMask;
+extern uint8_t junctionIndex;
 
 state carState = FOLLOWING_LINE; 
 IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
@@ -18,8 +21,6 @@ IF_ultralyd UL;
 IF_GribeArm arm;
 automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm);
 IF_arduino pi;
-
-
 
 void setup(){
     //setup pins, clock, uart, etc.
@@ -42,6 +43,18 @@ void loop(){
         pi.sendJunction(true); // Send junction status to Raspberry Pi
         delay(2000); // Delay for 100 milliseconds
     }*/
+
+    /* TIL AT MODTAGE DATA FRA PI'EN
+        if (pi.receiveDataAtMega()) {
+        if (pi.getRxSystem() == SYS_DRIVE &&
+            pi.getRxSubCmd() == SUB_ROUTE &&
+            pi.getRxLen() >= 1) {
+            routeMask = pi.getRxData()[0] & 0x7F;   // kun 7 bit
+            junctionIndex = 0;
+        }
+        pi.clearPacket();
+    }
+    */
     
     switch(carState){
         case STOPPED:
