@@ -24,8 +24,6 @@ uint8_t junctionIndex = 0;      // hvilket kryds er næste?
 //Max distance for UL sensor to detect container
 constexpr double MAX_CONTAINER_DISTANCE = 14.5; // cm
 
-static bool inDriveway = false;     // er bilen i afkørslen?
-
 static uint32_t ignoreLeftUntil = 0;    // ignorér venstre og kryds, indtil denne tid
 
 //Constructor
@@ -48,7 +46,6 @@ void automatiskStyring::stop() {
         digitalWrite(PIN_PC5, LOW);
         digitalWrite(PIN_PC6, LOW);
     }
-    
 }
 
 //Automatisk styring: Følg linjen fremad, indtil spand er tæt på eller kryds skal drejes i
@@ -69,7 +66,7 @@ void automatiskStyring::followLine() {
         const double dist = UL_->get_distance();    // aflæs afstand i cm
         if (dist <= MAX_CONTAINER_DISTANCE && dist != 0.0) {          // Spektrum UL sensor tjekker i.
             IF_motorDrive_->stopMotors();           // stop motorer
-            *state_ = inDriveway ? AT_CONTAINER : STOPPED;  // skift til container-tilstand, hvis i afkørslen, ellers stop
+            *state_ = AT_CONTAINER;  // skift til container-tilstand, hvis i afkørslen, ellers stop
             return;
         }
     }
@@ -80,12 +77,11 @@ void automatiskStyring::followLine() {
     if (p != LDSPattern::LOST) {
         lostMainStart = 0;
     }
-
-        //Tjek om venstre og kryds skal ignoreres, hvis bilen lige har forladt afkørslen
-        if (millis() < ignoreLeftUntil &&
-        (p == LDSPattern::LEFT || p == LDSPattern::HARD_LEFT || p == LDSPattern::CROSSROAD)) {
-        IF_motorDrive_->driveStraight();
-        return;
+    //Tjek om venstre og kryds skal ignoreres, hvis bilen lige har forladt afkørslen
+    if (millis() < ignoreLeftUntil &&
+    (p == LDSPattern::LEFT || p == LDSPattern::HARD_LEFT || p == LDSPattern::CROSSROAD)) {
+    IF_motorDrive_->driveStraight();
+    return;
     }
 
     //Sætter krydsStart og krydsHåndteret til 0, hvis mønsteret ikke er kryds. Reset af kryds tjek.
@@ -136,19 +132,12 @@ void automatiskStyring::followLine() {
             digitalWrite(PIN_PC5, LOW);
             digitalWrite(PIN_PC6, LOW);
 
-            if (inDriveway) {
+            if (lostMainStart == 0) {
+                lostMainStart = millis();
+            } else if (millis() - lostMainStart >= LOST_MAIN_TIMEOUT_MS) {
                 IF_motorDrive_->stopMotors();
-                delay(2000);
-                *state_ = FOLLOWING_LINE_BACKWARDS;
-            } else {
-                // På hovedvejen fortsætter seneste motorkommando, men kun et stykke tid
-                if (lostMainStart == 0) {
-                    lostMainStart = millis();
-                } else if (millis() - lostMainStart >= LOST_MAIN_TIMEOUT_MS) {
-                    IF_motorDrive_->stopMotors();
-                    lostMainStart = 0;
-                    *state_ = STOPPED;
-                }
+                lostMainStart = 0;
+                *state_ = STOPPED;
             }
             break;
 
@@ -164,25 +153,23 @@ void automatiskStyring::followLine() {
             } // ellers er krydsStart allerede sat, og vi venter på at CROSS_CONFIRM_MS er gået
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
-                // Hvis vi ikke er i afkørslen, tjek om vi skal dreje ind i afkørslen
-                if (!inDriveway) {
-                    const bool enter = (routeMask >> junctionIndex) & 1;  // tjek om vi skal dreje ind i afkørslen ved dette kryds
-                    //Registrere kryds i routeMask og opdater junctionIndex til næste kryds
-                    junctionIndex++;
-                    if (junctionIndex >= NUM_JUNCTIONS) {
-                        junctionIndex = 0;      // ny omgang
-                    }
-                    // Hvis vi skal dreje ind i afkørslen, skift til TURNING_LEFT_AT_JUNCTION-tilstand. 
-                    //Afhænger af routeMask og junctionIndex, som bestemmer, om vi skal dreje ind i afkørslen eller ej
-                    if (enter) {
-                        *state_ = TURNING_LEFT_AT_JUNCTION;
-                        return;
-                    }
+
+                const bool enter = (routeMask >> junctionIndex) & 1;  // tjek om vi skal dreje ind i afkørslen ved dette kryds
+                //Registrere kryds i routeMask og opdater junctionIndex til næste kryds
+                junctionIndex++;
+                if (junctionIndex >= NUM_JUNCTIONS) {
+                    junctionIndex = 0;      // ny omgang
                 }
+                // Hvis vi skal dreje ind i afkørslen, skift til TURNING_LEFT_AT_JUNCTION-tilstand. 
+                //Afhænger af routeMask og junctionIndex, som bestemmer, om vi skal dreje ind i afkørslen eller ej
+                if (enter) {
+                    *state_ = TURNING_LEFT_AT_JUNCTION;
+                    return;
+                }
+            }
             }
             IF_motorDrive_->driveStraight();
             break;
-    }
 }
 
 //Følg linjen baglæns. Kør ud af afkørsel
@@ -229,7 +216,6 @@ void automatiskStyring::turnRightAtJunction() {
     LDS_->update();
     IF_motorDrive_->driveStraight(); //drive straight until line found
     if(LDS_->getPattern() == LDSPattern::HARD_RIGHT || LDS_->getPattern() == LDSPattern::RIGHT){
-        inDriveway = false;
         ignoreLeftUntil = millis() + 1000;
         *state_ = FOLLOWING_LINE;
     }
@@ -239,7 +225,6 @@ void automatiskStyring::turnLeftAtJunction() {
     IF_motorDrive_->turnLeftAtJunction();
     delay(800);
     IF_motorDrive_->driveStraight();
-    inDriveway = true;
 
     *state_ = FOLLOWING_LINE;
 }
