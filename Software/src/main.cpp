@@ -43,8 +43,19 @@ void setup(){
 
 void loop(){
 
-    if(readyForData)
-        pi.sendData(UL.get_distance(), lds.getPattern(), "hey boy"); // Send distance, RFID UID, and IR status to Raspberry Pi
+    static unsigned long lastSensorSend = 0;
+
+    if (readyForData &&
+        millis() - lastSensorSend > 1000)
+    {
+        pi.sendData(
+            UL.get_distance(),
+            lds.getPattern(),
+            "04A0F7AAA24080");
+
+        lastSensorSend = millis();
+    }
+
 
     if(pi.receiveDataAtMega()) {
         int rxSystem = pi.getRxSystem();
