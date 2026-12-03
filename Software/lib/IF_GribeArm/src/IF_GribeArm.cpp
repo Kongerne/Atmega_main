@@ -291,7 +291,7 @@ bool IF_GribeArm::home_K(uint8_t speed){
 void IF_GribeArm::gripContainer(){
     //moveToK(close_K, 190); //lukker kloen
     setMotorK(-220);
-    setMotorM(30);
+    setMotorM(50);
 }
 
 //slipper affaldsbeholder

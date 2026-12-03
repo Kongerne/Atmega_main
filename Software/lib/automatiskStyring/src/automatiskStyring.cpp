@@ -184,12 +184,20 @@ void automatiskStyring::followLine() {
 
 //Følg linjen baglæns. Kør ud af afkørsel
 void automatiskStyring::followLineBackwards() {
-    constexpr uint32_t MAX_BACK_MS   = 5000;   // sikkerhedsstop
+    constexpr uint32_t MAX_BACK_MS   = 60000;   // sikkerhedsstop
     constexpr uint32_t EXTRA_BACK_MS = 600;    // skal tunes: bak lidt forbi krydset
     constexpr uint32_t TURN_MS       = 1300;   // skal tunes: samme bue som før
     constexpr uint32_t BLINK_MS      = 200;    // blinktakt under bakning
 
     IF_motorDrive_->driveStraightBack();
+    IF_motorDrive_->setSpeedLeft(50);  //Justerbar hastighed under bakning
+    IF_motorDrive_->setSpeedRight(50); //Justerbar hastighed under bak
+    IF_motorDrive_->driveStraightBack();
+    
+    delay(5000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
+    IF_motorDrive_->setSpeedLeft(100);  //Justerbar hastighed under bakning
+    IF_motorDrive_->setSpeedRight(100); //Justerbar hastighed under bak
+    IF_motorDrive_->driveStraightBack(); // start bakning*/
 
     const uint32_t start = millis();
     uint8_t crossCount = 0;
@@ -215,10 +223,14 @@ void automatiskStyring::followLineBackwards() {
         return;
     }
 
-    setLeds(true, true, true);   //Kryds alle led lyser
+    setLeds(true, true, true);              //Kryds alle led lyser
     delay(EXTRA_BACK_MS);                  // bilen bakker stadig
 
     setLeds(false, false, false);          // slukket under drejet
+    IF_motorDrive_->turnLeftBack();
+    delay(500);
+    IF_motorDrive_->stopMotors();
+    delay(500);                            // vent lidt, så bilen er stabil efter drejet
     IF_motorDrive_->turnRight();
     delay(TURN_MS);
     IF_motorDrive_->stopMotors();
@@ -237,7 +249,7 @@ void automatiskStyring::atContainer() {
     arm_->putDownContainer();
     delay(500);
     IF_motorDrive_->driveStraightSlow();
-    delay(450);
+    delay(350);
     IF_motorDrive_->stopMotors();
     delay(500);
     arm_->gripContainer();
@@ -246,7 +258,7 @@ void automatiskStyring::atContainer() {
 
     for(int i = 0; i < 10; i++) {
         String chipID = RFID_->readChip();
-        if (chipID == "04A0F7AAA24080") {
+        if (chipID == "04A0F7AAA24080" || chipID == "04D5F4AAA24080" || chipID == "36BCAAA24081") {
             digitalWrite(PIN_PC4, LOW);
             digitalWrite(PIN_PC5, LOW);
             digitalWrite(PIN_PC6, LOW);
