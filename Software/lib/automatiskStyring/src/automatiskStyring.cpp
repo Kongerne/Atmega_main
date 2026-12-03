@@ -165,7 +165,7 @@ void automatiskStyring::followLine() {
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
                 pi_->sendDataAtMega(SYS_STATE, SUB_JUNCTION_REQUEST, nullptr, 0);
-                bool enter;
+                bool enter = false;
 
                 for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
                     delay(2); // Vent lidt for at give Arduino tid til at sende data
@@ -289,7 +289,7 @@ void automatiskStyring::atContainer() {
             }
 
             pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
-                bool enter;
+                bool enter = false;
 
                 for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
                     delay(2); // Vent lidt for at give Arduino tid til at sende data
