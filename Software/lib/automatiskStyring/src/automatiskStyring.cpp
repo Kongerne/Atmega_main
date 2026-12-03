@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <stdlib.h>
 #include "automatiskStyring.h"
 #include "LDS.hpp"
 #include "..\..\IF_Motorstyring_hjul\src\IF_motorDriver.h"
@@ -19,7 +20,7 @@ namespace LDSPattern
 constexpr uint8_t NUM_JUNCTIONS = 5;   //Antal indkørsler til afkørslen
 // Bit 0 = kryds 1, bit 1 = kryds 2, ... bit 6 = kryds 7
 // 1 = kør ind, 0 = kør forbi. Eksempel: kryds 1, 3 og 5 = 0b0010101
-uint8_t routeMask = 0b11111;
+uint8_t routeMask = 0b00000;
 uint8_t junctionIndex = 0;      // hvilket kryds er næste?
 
 //Max distance for UL sensor to detect container
@@ -35,8 +36,8 @@ static void setLeds(bool l, bool m, bool r) {
 }
 
 //Constructor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL, IF_GribeArm* arm, IF_RFID* RFID) 
-            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL), arm_(arm), RFID_(RFID) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL, IF_GribeArm* arm, IF_RFID* RFID, IF_arduino* pi) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL), arm_(arm), RFID_(RFID), pi_(pi) {}
 
 //Stop automatisk styring, stop motorer og tænd LED'er hvis spand tæt på
 void automatiskStyring::stop() {
@@ -163,13 +164,34 @@ void automatiskStyring::followLine() {
             } // ellers er krydsStart allerede sat, og vi venter på at CROSS_CONFIRM_MS er gået
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
+                pi_->sendDataAtMega(SYS_STATE, SUB_JUNCTION_REQUEST, nullptr, 0);
+                bool enter;
 
+                for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
+                    delay(2); // Vent lidt for at give Arduino tid til at sende data
+
+                    if(pi_->receiveDataAtMega()) {
+                        int rxSystem = pi_->getRxSystem();
+                        int rxSubCmd = pi_->getRxSubCmd();
+
+                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE) {
+                            enter = (pi_->getRxData()[0] != 0);
+                            break; // Vi har modtaget svaret, så vi kan afslutte loopet
+                        }
+                    }
+                }
+
+
+                
+                
+                /* 
                 const bool enter = (routeMask >> junctionIndex) & 1;  // tjek om vi skal dreje ind i afkørslen ved dette kryds
                 //Registrere kryds i routeMask og opdater junctionIndex til næste kryds
                 junctionIndex++;
                 if (junctionIndex >= NUM_JUNCTIONS) {
                     junctionIndex = 0;      // ny omgang
                 }
+                    */
                 // Hvis vi skal dreje ind i afkørslen, skift til TURNING_LEFT_AT_JUNCTION-tilstand. 
                 //Afhænger af routeMask og junctionIndex, som bestemmer, om vi skal dreje ind i afkørslen eller ej
                 if (enter) {
@@ -246,17 +268,52 @@ void automatiskStyring::atContainer() {
 
     for(int i = 0; i < 10; i++) {
         String chipID = RFID_->readChip();
-        if (chipID == "04A0F7AAA24080") {
-            digitalWrite(PIN_PC4, LOW);
-            digitalWrite(PIN_PC5, LOW);
-            digitalWrite(PIN_PC6, LOW);
-            arm_->liftContainer(150);
-            delay(1000);
-            arm_->shakeContainer();
-            delay(1000);
-            arm_->putDownContainer();
-            delay(1000);
-            break;
+        if (chipID != "") {
+
+            const uint8_t charCount = static_cast<uint8_t>(chipID.length());
+            if (charCount == 0 || charCount % 2 != 0 ||
+                charCount / 2 > IF_MAX_DATA_LENGTH) {
+                continue;
+            }
+
+            uint8_t uidBytes[IF_MAX_DATA_LENGTH];
+            const uint8_t uidLength = charCount / 2;
+
+            for (uint8_t byteIndex = 0; byteIndex < uidLength; ++byteIndex) {
+                char hexPair[3] = {
+                    chipID[2 * byteIndex],
+                    chipID[2 * byteIndex + 1],
+                    '\0'
+                };
+                uidBytes[byteIndex] = static_cast<uint8_t>(strtoul(hexPair, nullptr, 16));
+            }
+
+            pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
+                bool enter;
+
+                for(int i = 0; i < 10; i++) { //Prøv at modtage svar op til 10 gange
+                    delay(2); // Vent lidt for at give Arduino tid til at sende data
+
+                    if(pi_->receiveDataAtMega()) {
+                        int rxSystem = pi_->getRxSystem();
+                        int rxSubCmd = pi_->getRxSubCmd();
+
+                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_RFID_RESPONSE) {
+                            enter = (pi_->getRxData()[0] != 0);
+                            break; // Vi har modtaget svaret, så vi kan afslutte loopet
+                        }
+                    }
+                }
+
+            if(enter){
+                arm_->liftContainer(150);
+                delay(1000);
+                arm_->shakeContainer();
+                delay(1000);
+                arm_->putDownContainer();
+                delay(1000);
+                break;
+            }
         }
         delay(100);
     }
