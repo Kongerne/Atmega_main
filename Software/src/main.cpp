@@ -65,6 +65,9 @@ void loop(){
                 motorDrive.stopMotors(); // Stop the motors
                 carState = MANUAL_CONTROL; // Set the car state to manual control 
             }
+            if(rxSubCmd == SUB_AUTO_STATE) {
+                carState = STOPPED; // Set the car state to automatic control
+            }
         }
 
         if(rxSystem == SYS_MANUEL_DRIVE) {
@@ -91,7 +94,6 @@ void loop(){
                     motorDrive.driveStraightBack();
                     break;
                 default:
-                    return; // Unknown command, do nothing
                     break;
                 }
             }
@@ -116,7 +118,6 @@ void loop(){
                     arm.shakeContainer(); // Shake container
                     break;
                 default:
-                    return;
                     break;
             }
         }

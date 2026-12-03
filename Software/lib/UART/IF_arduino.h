@@ -72,6 +72,7 @@ enum SubCmd : uint8_t {
     SUB_AUTO_SCREEN = 0x04,
     SUB_TERMINAL_SCREEN = 0x05,
     SUB_MANUEL_STATE = 0x06,
+    SUB_AUTO_STATE = 0x07,
 
     // SYS_MANUEL_DRIVE
     SUB_STOP = 0x01,
