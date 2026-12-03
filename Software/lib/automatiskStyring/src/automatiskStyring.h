@@ -5,10 +5,11 @@
 #include "IF_ul.h"
 #include "IF_GribeArm.h"
 #include "IF_RFID.h"
+#include "..\..\UART\IF_arduino.h"
 
 class automatiskStyring{
     public:
-        automatiskStyring(state*, IF_motorDrive*, LDS*, IF_ultralyd*, IF_GribeArm*, IF_RFID*); //ctor
+        automatiskStyring(state*, IF_motorDrive*, LDS*, IF_ultralyd*, IF_GribeArm*, IF_RFID*, IF_arduino*); //ctor
 
         //functions to execute depending on current state
         void stop();
@@ -25,6 +26,7 @@ class automatiskStyring{
         IF_ultralyd* UL_;
         IF_GribeArm* arm_;
         IF_RFID* RFID_;
+        IF_arduino* pi_;
 
 
 };
