@@ -66,7 +66,7 @@ void automatiskStyring::followLine() {
         const double dist = UL_->get_distance();    // aflæs afstand i cm
         if (dist <= MAX_CONTAINER_DISTANCE && dist != 0.0) {          // Spektrum UL sensor tjekker i.
             IF_motorDrive_->stopMotors();           // stop motorer
-            *state_ = AT_CONTAINER;  // skift til container-tilstand, hvis i afkørslen, ellers stop
+            *state_ = AT_CONTAINER;  // skift til container-tilstand
             return;
         }
     }
@@ -132,6 +132,8 @@ void automatiskStyring::followLine() {
             digitalWrite(PIN_PC5, LOW);
             digitalWrite(PIN_PC6, LOW);
 
+            IF_motorDrive_->driveStraight(); // fortsæt ligeud, indtil tapen er fundet igen
+
             if (lostMainStart == 0) {
                 lostMainStart = millis();
             } else if (millis() - lostMainStart >= LOST_MAIN_TIMEOUT_MS) {
@@ -174,7 +176,6 @@ void automatiskStyring::followLine() {
 
 //Følg linjen baglæns. Kør ud af afkørsel
 void automatiskStyring::followLineBackwards() {
-    LDS_->update();
     //kan godt være vi bare gør det her:
     IF_motorDrive_->driveStraightBack();
     delay(2500);
