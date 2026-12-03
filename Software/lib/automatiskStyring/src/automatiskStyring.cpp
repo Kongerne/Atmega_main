@@ -167,9 +167,9 @@ void automatiskStyring::followLine() {
                     return;
                 }
             }
-            }
             IF_motorDrive_->driveStraight();
             break;
+    }
 }
 
 //Følg linjen baglæns. Kør ud af afkørsel
