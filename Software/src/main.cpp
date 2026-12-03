@@ -6,6 +6,8 @@
 #include "IF_arduino.h"
 #include <Arduino.h>
 #include "IF_GribeArm.h"
+#include "IF_RFID.h"
+#include <Arduino.h>
 
 
 #define WHEEL_SPEED 100 //wheel speed 100/255
@@ -19,7 +21,8 @@ IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED);
 LDS lds(PIN_PA5, PIN_PA6, PIN_PA7);
 IF_ultralyd UL;
 IF_GribeArm arm;
-automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm);
+IF_RFID RFID(14, 17);
+automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm, &RFID);
 IF_arduino pi;
 
 void setup(){
@@ -29,11 +32,16 @@ void setup(){
     CLKPR = 0;
     interrupts();
 
+    pinMode(PIN_PC4, OUTPUT);
+    pinMode(PIN_PC5, OUTPUT);
+    pinMode(PIN_PC6, OUTPUT);
+
     motorDrive.init();
     lds.begin();
     pi.begin();
     UL.setup();
     arm.begin();    // dit funktionsnavn
+    RFID.begin();
 }
 
 void loop(){

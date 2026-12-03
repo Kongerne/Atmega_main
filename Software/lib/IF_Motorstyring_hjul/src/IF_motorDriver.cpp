@@ -82,6 +82,15 @@ setRightDirection(Dir::Forward);
 setLeftPwm(m_speedLeft);
 setRightPwm(m_speedRight);
 }
+
+void IF_motorDrive::driveStraightSlow() {
+    // Begge motorer kører fremad med 50%
+    setLeftDirection(Dir::Forward);
+    setRightDirection(Dir::Forward);
+    setLeftPwm(scaleToFiftyPercent(m_speedLeft));
+    setRightPwm(scaleToFiftyPercent(m_speedRight));
+}
+
   
 void IF_motorDrive::turnLeft() {
 // Drejer til venstre ved at stoppe venstre hjul og køre højre hjul fremad

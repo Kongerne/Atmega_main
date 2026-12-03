@@ -18,6 +18,7 @@ public:
 
     // Kørsel fremad
     void driveStraight();
+    void driveStraightSlow();
     void turnLeft();
     void turnRight();
 

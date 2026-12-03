@@ -3,6 +3,7 @@
 #include "LDS.hpp"
 #include "..\..\IF_Motorstyring_hjul\src\IF_motorDriver.h"
 
+
 namespace LDSPattern
 {
     constexpr uint8_t HARD_LEFT  = 0b100;
@@ -15,25 +16,32 @@ namespace LDSPattern
 }
 
 // Kan sættes af anden kode, før bilen når en afkørsel
-constexpr uint8_t NUM_JUNCTIONS = 7;   //Antal indkørsler til afkørslen
+constexpr uint8_t NUM_JUNCTIONS = 5;   //Antal indkørsler til afkørslen
 // Bit 0 = kryds 1, bit 1 = kryds 2, ... bit 6 = kryds 7
 // 1 = kør ind, 0 = kør forbi. Eksempel: kryds 1, 3 og 5 = 0b0010101
-uint8_t routeMask = 0b0010101;
+uint8_t routeMask = 0b11111;
 uint8_t junctionIndex = 0;      // hvilket kryds er næste?
 
 //Max distance for UL sensor to detect container
-constexpr double MAX_CONTAINER_DISTANCE = 14.5; // cm
+constexpr double MAX_CONTAINER_DISTANCE = 16.5; // cm
 
 static uint32_t ignoreLeftUntil = 0;    // ignorér venstre og kryds, indtil denne tid
 
+//LED TIL BAK
+static void setLeds(bool l, bool m, bool r) {
+    digitalWrite(PIN_PC4, l ? HIGH : LOW);
+    digitalWrite(PIN_PC5, m ? HIGH : LOW);
+    digitalWrite(PIN_PC6, r ? HIGH : LOW);
+}
+
 //Constructor
-automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL, IF_GribeArm* arm) 
-            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL), arm_(arm) {}
+automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_ultralyd* UL, IF_GribeArm* arm, IF_RFID* RFID) 
+            : state_(s),  IF_motorDrive_(md), LDS_(LDS), UL_(UL), arm_(arm), RFID_(RFID) {}
 
 //Stop automatisk styring, stop motorer og tænd LED'er hvis spand tæt på
 void automatiskStyring::stop() {
     IF_motorDrive_->stopMotors();
-    double dist = UL_->get_distance();
+    double dist = UL_->avrDist();
     if(dist <= MAX_CONTAINER_DISTANCE && dist != 0.0)
     {
         digitalWrite(PIN_PC4, HIGH);
@@ -176,11 +184,44 @@ void automatiskStyring::followLine() {
 
 //Følg linjen baglæns. Kør ud af afkørsel
 void automatiskStyring::followLineBackwards() {
-    //kan godt være vi bare gør det her:
+    constexpr uint32_t MAX_BACK_MS   = 5000;   // sikkerhedsstop
+    constexpr uint32_t EXTRA_BACK_MS = 600;    // skal tunes: bak lidt forbi krydset
+    constexpr uint32_t TURN_MS       = 1300;   // skal tunes: samme bue som før
+    constexpr uint32_t BLINK_MS      = 200;    // blinktakt under bakning
+
     IF_motorDrive_->driveStraightBack();
-    delay(2500);
+
+    const uint32_t start = millis();
+    uint8_t crossCount = 0;
+    bool found = false;
+
+    while (millis() - start < MAX_BACK_MS) {
+        // Alle tre LED'er blinker, mens bilen bakker
+        const bool on = ((millis() - start) / BLINK_MS) % 2 == 0;
+        setLeds(on, on, on);
+
+        LDS_->update();
+        if (LDS_->getPattern() == LDSPattern::CROSSROAD) {
+            if (++crossCount >= 2) { found = true; break; }   // to aflæsninger i træk
+        } else {
+            crossCount = 0;
+        }
+    }
+
+    if (!found) {
+        IF_motorDrive_->stopMotors();
+        setLeds(true, false, true);        // fejl: kun de to yderste lyser
+        *state_ = STOPPED;
+        return;
+    }
+
+    setLeds(true, true, true);   //Kryds alle led lyser
+    delay(EXTRA_BACK_MS);                  // bilen bakker stadig
+
+    setLeds(false, false, false);          // slukket under drejet
     IF_motorDrive_->turnRight();
-    delay(1300);
+    delay(TURN_MS);
+    IF_motorDrive_->stopMotors();
     *state_ = TURNING_RIGHT_AT_JUNCTION;
 }
 
@@ -192,19 +233,37 @@ void automatiskStyring::atContainer() {
     // Kør arm til hjem-positioner, sæt container ned, grib container, løft container, ryst container, sæt container ned og slip container
     arm_->home_K(230);
     arm_->home_M(80);
-    delay(2000);
+    delay(500);
     arm_->putDownContainer();
-    delay(2000);
+    delay(500);
+    IF_motorDrive_->driveStraightSlow();
+    delay(450);
+    IF_motorDrive_->stopMotors();
+    delay(500);
     arm_->gripContainer();
-    delay(1000);
-    arm_->liftContainer(150);
     delay(2000);
-    arm_->shakeContainer();
-    delay(2000);
-    arm_->putDownContainer();
-    delay(2000);
+    //RFID tjek
+
+    for(int i = 0; i < 10; i++) {
+        String chipID = RFID_->readChip();
+        if (chipID == "04A0F7AAA24080") {
+            digitalWrite(PIN_PC4, LOW);
+            digitalWrite(PIN_PC5, LOW);
+            digitalWrite(PIN_PC6, LOW);
+            arm_->liftContainer(150);
+            delay(1000);
+            arm_->shakeContainer();
+            delay(1000);
+            arm_->putDownContainer();
+            delay(1000);
+            break;
+        }
+        delay(100);
+    }
+
+    
     arm_->releaseContainer(230);
-    delay(2000);
+    delay(1000);
     arm_->home_M(80);
     
     //Start kørsel baglæns ud af afkørslen
@@ -212,14 +271,29 @@ void automatiskStyring::atContainer() {
 }
 
 void automatiskStyring::turnRightAtJunction() {
-    //turn right at junction type shit
-    IF_motorDrive_->turnRightAtJunction();
-    LDS_->update();
-    IF_motorDrive_->driveStraight(); //drive straight until line found
-    if(LDS_->getPattern() == LDSPattern::HARD_RIGHT || LDS_->getPattern() == LDSPattern::RIGHT){
-        ignoreLeftUntil = millis() + 1000;
-        *state_ = FOLLOWING_LINE;
+    constexpr uint32_t MAX_SEARCH_MS = 3000;   // sikkerhedsstop
+
+    IF_motorDrive_->driveStraight();
+
+    const uint32_t start = millis();
+    bool found = false;
+    while (millis() - start < MAX_SEARCH_MS) {
+        LDS_->update();
+        const uint8_t p = LDS_->getPattern();
+        if (p != LDSPattern::LOST && p != LDSPattern::CROSSROAD) {
+            found = true;
+            break;
+        }
     }
+
+    if (!found) {
+        IF_motorDrive_->stopMotors();
+        *state_ = STOPPED;
+        return;
+    }
+
+    ignoreLeftUntil = millis() + 1000;
+    *state_ = FOLLOWING_LINE;
 }
 
 void automatiskStyring::turnLeftAtJunction() {

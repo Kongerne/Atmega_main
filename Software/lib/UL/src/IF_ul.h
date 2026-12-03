@@ -7,6 +7,8 @@ class IF_ultralyd {
     int echoPin = PIN_PC3;
     double duration;
     double distance;
+    double avrDistance;
     void setup();
+    double avrDist();
     double get_distance(); 
 };
