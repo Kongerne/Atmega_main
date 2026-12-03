@@ -44,25 +44,28 @@ void setup(){
 void loop(){
 
     if(readyForData)
-    pi.sendData(UL.get_distance(), lds.getPattern(), "hey boy"); // Send distance, RFID UID, and IR status to Raspberry Pi
+        pi.sendData(UL.get_distance(), lds.getPattern(), "hey boy"); // Send distance, RFID UID, and IR status to Raspberry Pi
 
-        if(pi.receiveDataAtMega()) {
-            int rxSystem = pi.getRxSystem();
-            int rxSubCmd = pi.getRxSubCmd();
-            if(rxSystem == SYS_STATE) {
-                if(rxSubCmd == SUB_MANUEL_SCREEN) {
-                    readyForData = true; // Set the flag to indicate that data is ready to be sent
-                }
-                if(rxSubCmd == SUB_AUTO_SCREEN) {
-                    readyForData = false; // Set the flag to indicate that data is ready to be sent
-                }
-                if(rxSubCmd == SUB_TERMINAL_SCREEN) {
-                    readyForData = false; 
-                }
-                if(rxSubCmd == SUB_MANUEL_STATE) {
-                    carState = MANUAL_CONTROL; // Set the car state to manual control 
-                }
+    if(pi.receiveDataAtMega()) {
+        int rxSystem = pi.getRxSystem();
+        int rxSubCmd = pi.getRxSubCmd();
+
+
+        if(rxSystem == SYS_STATE) {
+            if(rxSubCmd == SUB_MANUEL_SCREEN) {
+                readyForData = true; // Set the flag to indicate that data is ready to be sent
             }
+            if(rxSubCmd == SUB_AUTO_SCREEN) {
+                readyForData = false; // Set the flag to indicate that data is ready to be sent
+            }
+            if(rxSubCmd == SUB_TERMINAL_SCREEN) {
+                readyForData = false; 
+            }
+            if(rxSubCmd == SUB_MANUEL_STATE) {
+                motorDrive.stopMotors(); // Stop the motors
+                carState = MANUAL_CONTROL; // Set the car state to manual control 
+            }
+        }
 
         if(rxSystem == SYS_MANUEL_DRIVE) {
             switch(rxSubCmd) {
@@ -76,7 +79,7 @@ void loop(){
                     motorDrive.turnLeft();
                     break;
                 case SUB_BACKWARD_RIGHT:
-                    motorDrive.driveStraightBack();
+                    motorDrive.turnRightBack();
                     break;
                 case SUB_BACKWARD_LEFT:
                     motorDrive.turnLeftBack();
@@ -117,6 +120,8 @@ void loop(){
                     break;
             }
         }
+
+        pi.clearPacket();
      }
 
 
