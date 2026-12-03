@@ -14,6 +14,8 @@
 extern uint8_t routeMask;
 extern uint8_t junctionIndex;
 
+bool readyForData = false; // Flag to indicate if data is ready to be sent
+
 state carState = FOLLOWING_LINE; 
 IF_motorDrive motorDrive(WHEEL_SPEED, WHEEL_SPEED); 
 LDS lds(PIN_PA5, PIN_PA6, PIN_PA7);
@@ -21,6 +23,7 @@ IF_ultralyd UL;
 IF_GribeArm arm;
 automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm);
 IF_arduino pi;
+IF_RFID rfid();
 
 void setup(){
     //setup pins, clock, uart, etc.
@@ -37,7 +40,87 @@ void setup(){
 }
 
 void loop(){
+
+    if(readyForData)
+    sendData(UL.get_distance(), "hey boy", IR_status.get_pattern()); // Send distance, RFID UID, and IR status to Raspberry Pi
+
+        if(parseAndValidate()) {
+            if(rxSystem == SYS_STATE) {
+                if(rxSubCmd == SUB_MANUEL_SCREEN) {
+                    readyForData = true; // Set the flag to indicate that data is ready to be sent
+                }
+                if(rxSubCmd == SUB_AUTO_SCREEN) {
+                    readyForData = false; // Set the flag to indicate that data is ready to be sent
+                }
+                if(rxSubCmd == SUB_TERMINAL_SCREEN) {
+                    readyForData = false; 
+                }
+                if(rxSubCmd == SUB_MANUEL_SCREEN) {
+                    carstate = MANUAL_CONTROL; // Set the car state to manual control 
+                }
+            }
+
+        if(rxSystem == SYS_MANUEL_DRIVE) {
+            switch(rxSubCmd) {
+                case SUB_STOP:
+                    motorDrive.stopMotors();
+                    break;
+                case SUB_FORWARD_RIGHT:
+                    motorDrive.turnRight();
+                    break;
+                case SUB_FORWARD_LEFT:
+                    motorDrive.turnLeft();
+                    break;
+                case SUB_BACKWARD_RIGHT:
+                    motorDrive.driveStraightBack();
+                    break;
+                case SUB_BACKWARD_LEFT:
+                    motorDrive.turnLeftBack();
+                    break;
+                case SUB_FORWARD:
+                    motorDrive.driveStraight();
+                    break;
+                case SUB_BACKWARD:
+                    motorDrive.driveStraightBack();
+                    break;
+                default:
+                    // Handle unknown subCmd if necessary
+                    break;
+                }
+            }
+            
+        if(rxSystem == SYS_MANUEL_ARM) {
+            arm.home_K(200); // Home the arm before executing any commands
+            arm.home_M(100); // Home the arm before executing any commands
+            switch(rxSubCmd) {
+                case SUB_ARM_UP:
+                    arm.liftContainer(100); // Move arm up
+                    break;
+                case SUB_ARM_DOWN:
+                    arm.putDownContainer(); // Move arm down
+                    break;
+                case SUB_ARM_GRIP:
+                    arm.gripContainer(); // Grip container
+                    break;
+                case SUB_ARM_RELEASE:
+                    arm.releaseContainer(100); // Release container
+                    break;
+                case SUB_ARM_SHAKE:
+                    arm.shakeContainer(); // Shake container
+                    break;
+                default:
+                    // Handle unknown subCmd if necessary
+                    break;
+            }
+        }
+     }
+
+
+ 
+
+
     //setup(); // Call setup() to initialize the system
+
 
     /*while(true){
         pi.sendJunction(true); // Send junction status to Raspberry Pi
@@ -74,6 +157,9 @@ void loop(){
             break;
         case TURNING_LEFT_AT_JUNCTION:
             autoStyring.turnLeftAtJunction();
+            break;
+        case MANUAL_CONTROL:
+            // Implement manual control logic here  
             break;
         default:
             carState = STOPPED; //if invalid state, stop the car

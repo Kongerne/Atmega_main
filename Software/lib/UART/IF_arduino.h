@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <Arduino.h>
+#include <string>
 
 
 // Debugging macro i stedet for serial.println, så vi kan slå debug output til og fra med en compiler flag i stedet for, 
@@ -31,12 +32,16 @@ struct arduinoCommand {
 // Enum for system IDs
 enum SystemId : uint8_t {
     SYS_ERROR   = 0x00,
-    SYS_DRIVE   = 0x10,
-    SYS_ARM     = 0x20,
-    SYS_GRIPPER = 0x30,
-    SYS_SENSOR  = 0x40,
-    SYS_SYSTEM  = 0x50,
-    SYS_RFID    = 0x60
+    SYS_STATE  = 0x10,
+    SYS_SENSOR  = 0x20,
+    SYS_SYSTEM  = 0x30,
+    SYS_MANUEL_DRIVE  = 0x40,
+    SYS_MANUEL_ARM    = 0x50,
+
+//  SYS_DRIVE   = 0x10,
+//  SYS_ARM     = 0x20,
+//  SYS_GRIPPER = 0x30,
+//  SYS_RFID    = 0x60
 };
 
 enum ErrorCode : uint8_t {
@@ -55,12 +60,39 @@ enum SubCmd : uint8_t {
     SUB_JUNCTION          = 0x02,   // eksisterende: data[0] != 0 betyder i kryds
     SUB_UL_REQUEST        = 0x03,   // gammel: forespørgsel om ultralyd
     SUB_UL_RESPONSE       = 0x04,   // gammel: svar, data[0..1] = afstand i cm
-    SUB_JUNCTION_REQUEST  = 0x05,   // gammel: forespørgsel om kryds
     SUB_JUNCTION_RESPONSE = 0x06,   // gammel: svar, data[0] != 0 betyder i kryds
 
     // SYS_RFID
     SUB_RFID_UID          = 0x01,   // eksisterende: data = chip-UID
     SUB_RFID_REQUEST      = 0x02,   // gammel: forespørgsel om RFID-chip
+
+    // SYS_STATE
+    SUB_PICKUP_REQUEST    = 0x01,
+    SUB_JUNCTION_REQUEST = 0x02,
+    SUB_MANUEL_SCREEN = 0x03,
+    SUB_AUTO_SCREEN = 0x04,
+    SUB_TERMINAL_SCREEN = 0x05,
+    SUB_MANUEL_STATE = 0x06,
+
+    // SYS_MANUEL_DRIVE
+    SUB_STOP = 0x01,
+    SUB_FORWARD_RIGHT = 0x02,
+    SUB_FORWARD_LEFT = 0x03,
+    SUB_BACKWARD_RIGHT = 0x04,
+    SUB_BACKWARD_LEFT = 0x05,
+    SUB_FORWARD = 0x06,
+    SUB_BACKWARD = 0x07,
+
+    // SYS_MANUEL_ARM
+    SUB_ARM_UP = 0x01,
+    SUB_ARM_DOWN = 0x02,
+    SUB_ARM_GRIP = 0x03,
+    SUB_ARM_RELEASE = 0x04,
+    SUB_ARM_SHAKE = 0x05,
+
+
+
+
 
     // SYS_ARM
     SUB_COLLECTION_REQUEST = 0x01,  // gammel: start afhentning
@@ -118,7 +150,7 @@ public:
     void sendDataAtMega(uint8_t system, uint8_t subCmd, const uint8_t* dataPayload, uint8_t len);
 
     // Sensordata og status til Pi'en
-    void sendULData(uint16_t distanceCm);
+    void sendData(uint16_t distanceCm, uint8_t IR_status, std::string RFID_uid);
     void sendJunction(bool atJunction);
     void sendRFIDUid(const uint8_t* uid, uint8_t len);
     void sendStatus(CollectionStatus status);

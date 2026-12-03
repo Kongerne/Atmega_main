@@ -11,6 +11,7 @@ void IF_arduino::begin(unsigned long baud) {
 // Modtager data fra Pi og returnerer sand, hvis en gyldig pakke blev modtaget
 bool IF_arduino::receiveDataAtMega() { return parseAndValidate(); }
 
+
 /*
 // Venter på svar fra ATmega. Returnerer sand, hvis en pakke med det ønskede system og subCmd modtages inden for timeout.
 bool IF_arduino::waitForResponse(uint8_t system, uint8_t subCmd, unsigned long timeoutMs) {
@@ -23,7 +24,8 @@ bool IF_arduino::waitForResponse(uint8_t system, uint8_t subCmd, unsigned long t
     }
     return false;
 }
-*/
+    */
+
 
 /*
 // Sender en forespørgsel om at hente en samling fra ATmega
@@ -268,10 +270,26 @@ void IF_arduino::requestRFIDChip(const uint8_t *data, uint8_t len) {
 
 
 // Afstand fra ultralyd. MSB først, så Pi'en kan samle den igen.
-void IF_arduino::sendULData(uint16_t distanceCm) {
-    uint8_t d[2] = { (uint8_t)(distanceCm >> 8), (uint8_t)(distanceCm & 0xFF) };
-    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 2);
+void IF_arduino::sendData(uint16_t distanceCm, uint8_t IR_status, std::string RFID_uid) {
+    uint8_t d[10];
+
+    d[0] = distanceCm >> 8;
+    d[1] = distanceCm & 0xFF;
+    d[2] = IR_status;
+
+    if(RFID_uid.length() = 7) {
+        for(int i = 0; i < 7; i++) {
+            d[3 + i] = RFID_uid[i];
+        }
+    }
+    else {
+        DBG("Invalid RFID UID length");
+        return;
+    }
+
+    sendDataAtMega(SYS_SENSOR, SUB_DATA, d, 10);
 }
+
 
 void IF_arduino::sendJunction(bool atJunction) {
     uint8_t d = atJunction ? 1 : 0;
