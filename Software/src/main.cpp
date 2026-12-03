@@ -6,6 +6,8 @@
 #include "IF_arduino.h"
 #include <Arduino.h>
 #include "IF_GribeArm.h"
+//#include "IF_RFID.h"
+
 
 
 #define WHEEL_SPEED 100 //wheel speed 100/255
@@ -23,7 +25,7 @@ IF_ultralyd UL;
 IF_GribeArm arm;
 automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm);
 IF_arduino pi;
-IF_RFID rfid();
+// IF_RFID rfid();
 
 void setup(){
     //setup pins, clock, uart, etc.
@@ -42,9 +44,11 @@ void setup(){
 void loop(){
 
     if(readyForData)
-    sendData(UL.get_distance(), "hey boy", IR_status.get_pattern()); // Send distance, RFID UID, and IR status to Raspberry Pi
+    pi.sendData(UL.get_distance(), lds.getPattern(), "hey boy"); // Send distance, RFID UID, and IR status to Raspberry Pi
 
-        if(parseAndValidate()) {
+        if(pi.receiveDataAtMega()) {
+            int rxSystem = pi.getRxSystem();
+            int rxSubCmd = pi.getRxSubCmd();
             if(rxSystem == SYS_STATE) {
                 if(rxSubCmd == SUB_MANUEL_SCREEN) {
                     readyForData = true; // Set the flag to indicate that data is ready to be sent
@@ -55,8 +59,8 @@ void loop(){
                 if(rxSubCmd == SUB_TERMINAL_SCREEN) {
                     readyForData = false; 
                 }
-                if(rxSubCmd == SUB_MANUEL_SCREEN) {
-                    carstate = MANUAL_CONTROL; // Set the car state to manual control 
+                if(rxSubCmd == SUB_MANUEL_STATE) {
+                    carState = MANUAL_CONTROL; // Set the car state to manual control 
                 }
             }
 
@@ -84,7 +88,7 @@ void loop(){
                     motorDrive.driveStraightBack();
                     break;
                 default:
-                    // Handle unknown subCmd if necessary
+                    return; // Unknown command, do nothing
                     break;
                 }
             }
@@ -109,7 +113,7 @@ void loop(){
                     arm.shakeContainer(); // Shake container
                     break;
                 default:
-                    // Handle unknown subCmd if necessary
+                    return;
                     break;
             }
         }

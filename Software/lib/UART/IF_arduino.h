@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 #include <Arduino.h>
-#include <string>
 
 
 // Debugging macro i stedet for serial.println, så vi kan slå debug output til og fra med en compiler flag i stedet for, 
@@ -94,12 +93,6 @@ enum SubCmd : uint8_t {
 
 
 
-    // SYS_ARM
-    SUB_COLLECTION_REQUEST = 0x01,  // gammel: start afhentning
-
-    // SYS_GRIPPER
-    SUB_PICKUP_REQUEST    = 0x01,   // gammel: saml op
-
     // SYS_SYSTEM
     SUB_STATUS            = 0x01    // eksisterende: data[0] = CollectionStatus
  
@@ -150,7 +143,7 @@ public:
     void sendDataAtMega(uint8_t system, uint8_t subCmd, const uint8_t* dataPayload, uint8_t len);
 
     // Sensordata og status til Pi'en
-    void sendData(uint16_t distanceCm, uint8_t IR_status, std::string RFID_uid);
+    void sendData(uint16_t distanceCm, uint8_t IR_status, const char* RFID_uid);
     void sendJunction(bool atJunction);
     void sendRFIDUid(const uint8_t* uid, uint8_t len);
     void sendStatus(CollectionStatus status);
