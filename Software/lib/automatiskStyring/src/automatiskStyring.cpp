@@ -178,23 +178,45 @@ void automatiskStyring::followLine() {
                         SYS_STATE, SUB_JUNCTION_REQUEST, requestData, sizeof(requestData));
                     const uint32_t responseStart = millis();
 
-                    while (millis() - responseStart < UARTBLOCK) {
+                    while (millis() - responseStart < static_cast<uint32_t>(UARTBLOCK)) {
                         if (pi_->receiveDataAtMega()) {
                             const int rxSystem = pi_->getRxSystem();
                             const int rxSubCmd = pi_->getRxSubCmd();
 
                             if (rxSystem == SYS_STATE && rxSubCmd == SUB_ROUTE_FINISHED &&
                                 pi_->getRxLen() >= 1 && pi_->getRxData()[0] == requestId) {
-                                pi_->clearPacket();
-                                IF_motorDrive_->stopMotors();
-                                *state_ = STOPPED;
-                                return;
+                                const uint8_t responseLength = pi_->getRxLen();
+                                const uint8_t* response = pi_->getRxData();
+                                const bool validLegacyResponse = responseLength == 1;
+                                const bool validExtendedResponse =
+                                    responseLength == 3 &&
+                                    pi_->calculatePacketCrc(
+                                        SYS_STATE, SUB_ROUTE_FINISHED, response, 1) ==
+                                        ((static_cast<uint16_t>(response[1]) << 8) |
+                                         response[2]);
+                                if (validLegacyResponse || validExtendedResponse) {
+                                    pi_->clearPacket();
+                                    IF_motorDrive_->stopMotors();
+                                    *state_ = STOPPED;
+                                    return;
+                                }
                             }
 
                             if (rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE &&
                                 pi_->getRxLen() >= 2 && pi_->getRxData()[0] == requestId) {
-                                enter = pi_->getRxData()[1] != 0;
-                                responseReceived = true;
+                                const uint8_t responseLength = pi_->getRxLen();
+                                const uint8_t* response = pi_->getRxData();
+                                const bool validLegacyResponse = responseLength == 2;
+                                const bool validExtendedResponse =
+                                    responseLength == 4 &&
+                                    pi_->calculatePacketCrc(
+                                        SYS_STATE, SUB_JUNCTION_RESPONSE, response, 2) ==
+                                        ((static_cast<uint16_t>(response[2]) << 8) |
+                                         response[3]);
+                                if (validLegacyResponse || validExtendedResponse) {
+                                    enter = response[1] != 0;
+                                    responseReceived = true;
+                                }
                             }
                             pi_->clearPacket();
 
@@ -303,7 +325,7 @@ void automatiskStyring::atContainer() {
 
             const uint8_t charCount = static_cast<uint8_t>(chipID.length());
             if (charCount == 0 || charCount % 2 != 0 ||
-                charCount / 2 > IF_MAX_DATA_LENGTH) {
+                charCount / 2 > IF_MAX_DATA_LENGTH - 4) {
                 continue;
             }
 
@@ -319,21 +341,61 @@ void automatiskStyring::atContainer() {
                 uidBytes[byteIndex] = static_cast<uint8_t>(strtoul(hexPair, nullptr, 16));
             }
 
+            static uint16_t nextRequestId = 0;
+            const uint16_t requestId = nextRequestId++;
+            uint8_t requestData[IF_MAX_DATA_LENGTH];
+            requestData[0] = static_cast<uint8_t>(requestId >> 8);
+            requestData[1] = static_cast<uint8_t>(requestId & 0xFF);
+            for (uint8_t i = 0; i < uidLength; ++i) {
+                requestData[i + 2] = uidBytes[i];
+            }
+            const uint16_t requestCrc = pi_->calculatePacketCrc(
+                SYS_STATE, SUB_PICKUP_REQUEST, requestData, uidLength + 2);
+            requestData[uidLength + 2] = static_cast<uint8_t>(requestCrc >> 8);
+            requestData[uidLength + 3] = static_cast<uint8_t>(requestCrc & 0xFF);
+
             bool enter = false;
             bool responseReceived = false;
 
-            for (uint8_t attempt = 0; attempt < 3 && !responseReceived; ++attempt) {
-                pi_->sendDataAtMega(SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
+            for (uint8_t attempt = 0; attempt < 6 && !responseReceived; ++attempt) {
+                const bool legacyRequest = attempt >= 3;
+                if (legacyRequest) {
+                    pi_->sendDataAtMega(
+                        SYS_STATE, SUB_PICKUP_REQUEST, uidBytes, uidLength);
+                } else {
+                    pi_->sendDataAtMega(
+                        SYS_STATE, SUB_PICKUP_REQUEST,
+                        requestData, uidLength + 4);
+                }
                 const uint32_t responseStart = millis();
 
-                while (millis() - responseStart < UARTBLOCK) {
+                while (millis() - responseStart < static_cast<uint32_t>(UARTBLOCK)) {
                     if (pi_->receiveDataAtMega()) {
                         int rxSystem = pi_->getRxSystem();
                         int rxSubCmd = pi_->getRxSubCmd();
 
                         if (rxSystem == SYS_STATE && rxSubCmd == SUB_RFID_RESPONSE) {
-                            enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
-                            responseReceived = true;
+                            const uint8_t responseLength = pi_->getRxLen();
+                            const uint8_t* response = pi_->getRxData();
+                            if (responseLength == 5 &&
+                                response[0] == static_cast<uint8_t>(requestId >> 8) &&
+                                response[1] == static_cast<uint8_t>(requestId & 0xFF)) {
+                                const uint16_t expectedCrc = pi_->calculatePacketCrc(
+                                    SYS_STATE, SUB_RFID_RESPONSE, response, 3);
+                                const uint16_t receivedCrc =
+                                    (static_cast<uint16_t>(response[3]) << 8) | response[4];
+                                if (expectedCrc == receivedCrc) {
+                                    enter = response[2] != 0;
+                                    responseReceived = true;
+                                }
+                            } else if (responseLength == 1 && legacyRequest) {
+                                enter = response[0] != 0;
+                                responseReceived = true;
+                            } else if (responseLength == 1) {
+                                attempt = 2;
+                                pi_->clearPacket();
+                                break;
+                            }
                         }
                         pi_->clearPacket();
 

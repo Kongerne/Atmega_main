@@ -44,23 +44,6 @@ void IF_arduino::writePhysicalByteAtMega(uint8_t byte) {
     Serial.write(byte);
 }
 
-//KORREKT
-//Læsning af bytes. Sand hvis der bliver læst.
-bool IF_arduino::readPhysicalByte(uint8_t &byte, unsigned long timeoutMs) {
-    unsigned long startTime = millis();
-
-    //vent på at der er data tilgængelig eller timeout udløber
-    while(Serial.available() == 0) {
-        if (millis() - startTime >= timeoutMs) {
-            return false; // Timeout udløbet. Byte nåede ikke frem i tide.
-        }
-    }
-
-    //Læs byte fra Serial buffer
-    byte = Serial.read();
-    return true;
-}
-
 //Korrekt
 // Beregner checksum som summen af alle bytes
 uint8_t IF_arduino::calculateChecksum(uint8_t cmd, uint8_t len, const uint8_t* data) {
@@ -69,6 +52,60 @@ uint8_t IF_arduino::calculateChecksum(uint8_t cmd, uint8_t len, const uint8_t* d
         checksum += data[i];
     }
     return checksum;
+}
+
+uint16_t IF_arduino::calculateCrc16(
+    uint8_t command, const uint8_t* data, uint8_t len) {
+    uint16_t crc = 0xFFFF;
+    const auto addByte = [&crc](uint8_t byte) {
+        crc ^= static_cast<uint16_t>(byte) << 8;
+        for (uint8_t bit = 0; bit < 8; ++bit) {
+            crc = (crc & 0x8000) != 0
+                ? static_cast<uint16_t>((crc << 1) ^ 0x1021)
+                : static_cast<uint16_t>(crc << 1);
+        }
+    };
+
+    addByte(command);
+    for (uint8_t i = 0; i < len; ++i) {
+        addByte(data[i]);
+    }
+    return crc;
+}
+
+uint16_t IF_arduino::calculatePacketCrc(
+    uint8_t system, uint8_t subCmd, const uint8_t* data, uint8_t len) {
+    const uint8_t command = (system & 0xF0) | (subCmd & 0x0F);
+    return calculateCrc16(command, data, len);
+}
+
+bool IF_arduino::validateCommandEnvelope(uint16_t& commandId) {
+    if (rxLen != 4) {
+        return false;
+    }
+
+    commandId = (static_cast<uint16_t>(rxData[0]) << 8) | rxData[1];
+    const uint8_t command = rxSystem | rxSubCmd;
+    const uint16_t expectedCrc = calculateCrc16(command, rxData, 2);
+    const uint16_t receivedCrc =
+        (static_cast<uint16_t>(rxData[2]) << 8) | rxData[3];
+    return expectedCrc == receivedCrc;
+}
+
+void IF_arduino::sendCommandAck(uint16_t commandId, bool accepted) {
+    const uint8_t ackData[] = {
+        static_cast<uint8_t>(commandId >> 8),
+        static_cast<uint8_t>(commandId & 0xFF),
+        static_cast<uint8_t>(accepted)
+    };
+    const uint8_t command = static_cast<uint8_t>(SYS_SYSTEM | SUB_ACK);
+    const uint16_t crc = calculateCrc16(command, ackData, sizeof(ackData));
+    const uint8_t ackWithCrc[] = {
+        ackData[0], ackData[1], ackData[2],
+        static_cast<uint8_t>(crc >> 8),
+        static_cast<uint8_t>(crc & 0xFF)
+    };
+    sendDataAtMega(SYS_SYSTEM, SUB_ACK, ackWithCrc, sizeof(ackWithCrc));
 }
 
 
@@ -114,100 +151,86 @@ void IF_arduino::sendDataAtMega(uint8_t system, uint8_t subCmd, const uint8_t* d
     writePhysicalByteAtMega(checksumValue); //fejltjeksum. 
 }
 
-//KORREKT
 bool IF_arduino::parseAndValidate() {
     if (packetAvailable) {
         return false;
     }
 
+    constexpr uint32_t INTER_BYTE_TIMEOUT_MS = 50;
+    while (Serial.available() > 0) {
+        const uint32_t now = millis();
+        if (receiveState_ != ReceiveState::WaitingForStart &&
+            now - lastReceiveByteAt_ > INTER_BYTE_TIMEOUT_MS) {
+            resetReceiveState();
+        }
 
-    uint8_t cmdField = 0;
-    uint8_t len = 0;
+        const uint8_t byte = static_cast<uint8_t>(Serial.read());
+        lastReceiveByteAt_ = now;
 
-    // Søg efter startbyten. Bytes der ikke er 0xAA kasseres, så vi
-    // kommer i takt igen efter støj eller en afbrudt pakke.
-    bool foundStart = false;
-    while(Serial.available() > 0) {
-        if(Serial.read() == START_BYTE) {
-            foundStart = true;
+        switch (receiveState_) {
+        case ReceiveState::WaitingForStart:
+            if (byte == START_BYTE) {
+                receiveState_ = ReceiveState::Command;
+            }
             break;
+        case ReceiveState::Command:
+            receiveCommand_ = byte;
+            receiveState_ = ReceiveState::Length;
+            break;
+        case ReceiveState::Length:
+            if (byte > MAX_DATA_LENGTH) {
+                resetReceiveState();
+                if (byte == START_BYTE) {
+                    receiveState_ = ReceiveState::Command;
+                }
+                sendError(ERR_BAD_LENGTH);
+                break;
+            }
+            receiveLength_ = byte;
+            receiveIndex_ = 0;
+            receiveState_ = receiveLength_ == 0
+                ? ReceiveState::Checksum
+                : ReceiveState::Payload;
+            break;
+        case ReceiveState::Payload:
+            receivePayload_[receiveIndex_++] = byte;
+            if (receiveIndex_ == receiveLength_) {
+                receiveState_ = ReceiveState::Checksum;
+            }
+            break;
+        case ReceiveState::Checksum:
+            if (byte != calculateChecksum(
+                    receiveCommand_, receiveLength_, receivePayload_)) {
+                const uint8_t failedCommand = receiveCommand_;
+                resetReceiveState();
+                if (byte == START_BYTE) {
+                    receiveState_ = ReceiveState::Command;
+                }
+                if ((failedCommand & 0xF0) != SYS_ERROR) {
+                    sendError(ERR_CHECKSUM);
+                }
+                break;
+            }
+
+            rxSystem = receiveCommand_ & 0xF0;
+            rxSubCmd = receiveCommand_ & 0x0F;
+            rxLen = receiveLength_;
+            for (uint8_t i = 0; i < receiveLength_; ++i) {
+                rxData[i] = receivePayload_[i];
+            }
+            resetReceiveState();
+            packetAvailable = true;
+            return true;
         }
     }
 
-    // Ingen startbyte i bufferen -> returner med det samme
-    if(!foundStart) {
-        return false;
-    }
+    return false;
+}
 
-    // Læs CMD
-    if(!readPhysicalByte(cmdField)) {
-        DBG("Failed to read command field");
-        sendError(ERR_TIMEOUT);
-        return false;
-    }
-
-    // Læs længde
-    if(!readPhysicalByte(len)) {
-        DBG("Failed to read length");
-        sendError(ERR_TIMEOUT);
-        return false;
-    }
-
-    //Tjek, at længden ikke overstiger vores maksimale længde
-    if(len > MAX_DATA_LENGTH) {
-        DBG("Invalid packet length!");
-        sendError(ERR_BAD_LENGTH);
-        return false;
-    }
-
-    //Opsæt data opbevaring
-    uint8_t data[MAX_DATA_LENGTH];
-
-    // Læs databytes
-    for(uint8_t i = 0; i < len; i++) {
-        if(!readPhysicalByte(data[i]))
-        {
-            DBG("Failed to read payload");
-            sendError(ERR_TIMEOUT);
-            return false;
-        }
-    }
-
-    //Til læsning af modtaget checksum
-    uint8_t receivedChecksum;
-
-    // Læs checksum
-    if(!readPhysicalByte(receivedChecksum)) {
-        DBG("Failed to read checksum");
-        sendError(ERR_TIMEOUT);
-        return false;
-    }
-
-    // Beregn checksum variable
-    uint8_t calculatedChecksum = calculateChecksum(cmdField, len, data);
-
-    //Beregning af checksum. Skal være lig med modtaget checksum ellers fejl.
-    if(receivedChecksum != calculatedChecksum) {
-        DBG("Checksum error!");
-        // Svar ikke på fejlpakker, ellers kan to enheder blive ved med at sende fejl til hinanden
-        if((cmdField & 0xF0) != SYS_ERROR) {
-            sendError(ERR_CHECKSUM);
-        }
-        return false;
-    }
-
-    // Gem pakken, så loop() kan hente den
-    rxSystem = cmdField & 0xF0;
-    rxSubCmd = cmdField & 0x0F;
-    rxLen = len;
-    for(uint8_t i = 0; i < len; i++) {
-        rxData[i] = data[i];
-    }
-
-    DBG("Packet processed successfully");
-    packetAvailable = true;
-
-    return true;
+void IF_arduino::resetReceiveState() {
+    receiveState_ = ReceiveState::WaitingForStart;
+    receiveLength_ = 0;
+    receiveIndex_ = 0;
 }
 
 /*

@@ -28,6 +28,26 @@ IF_RFID rfid(14,17);
 IF_arduino pi;
 automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm, &rfid, &pi);
 
+namespace {
+bool isControlCommand(uint8_t system, uint8_t subCmd) {
+    if (system == SYS_STATE) {
+        return subCmd == SUB_MANUEL_SCREEN ||
+               subCmd == SUB_AUTO_SCREEN ||
+               subCmd == SUB_TERMINAL_SCREEN ||
+               subCmd == SUB_MANUEL_STATE ||
+               subCmd == SUB_AUTO_STATE ||
+               subCmd == SUB_READY_TO_DRIVE;
+    }
+    if (system == SYS_MANUEL_DRIVE) {
+        return subCmd >= SUB_STOP && subCmd <= SUB_BACKWARD;
+    }
+    if (system == SYS_MANUEL_ARM) {
+        return subCmd >= SUB_ARM_UP && subCmd <= SUB_ARM_SHAKE;
+    }
+    return false;
+}
+}
+
 void setup(){
     //setup pins, clock, uart, etc.
     noInterrupts();
@@ -64,11 +84,26 @@ void loop(){
 
 
     if(pi.receiveDataAtMega()) {
-        int rxSystem = pi.getRxSystem();
-        int rxSubCmd = pi.getRxSubCmd();
+        const uint8_t rxSystem = pi.getRxSystem();
+        const uint8_t rxSubCmd = pi.getRxSubCmd();
+        const bool controlCommand = isControlCommand(rxSystem, rxSubCmd);
+        bool processCommand = true;
+        bool sendAck = false;
+        bool commandAccepted = false;
+        uint16_t commandId = 0;
 
+        if (controlCommand && pi.getRxLen() != 0) {
+            sendAck = pi.getRxLen() >= 2;
+            commandAccepted =
+                pi.getRxLen() == 4 && pi.validateCommandEnvelope(commandId);
+            processCommand = commandAccepted;
+        }
 
-        if(rxSystem == SYS_STATE) {
+        if (sendAck) {
+            pi.sendCommandAck(commandId, commandAccepted);
+        }
+
+        if(processCommand && rxSystem == SYS_STATE) {
             if(rxSubCmd == SUB_MANUEL_SCREEN) {
                 readyForData = true; // Set the flag to indicate that data is ready to be sent
             }
@@ -98,7 +133,7 @@ void loop(){
 
 
 
-        if(rxSystem == SYS_MANUEL_DRIVE) {
+        if(processCommand && rxSystem == SYS_MANUEL_DRIVE) {
             switch(rxSubCmd) {
                 case SUB_STOP:
                     motorDrive.stopMotors();
@@ -126,7 +161,7 @@ void loop(){
                 }
             }
             
-        if(rxSystem == SYS_MANUEL_ARM) {
+        if(processCommand && rxSystem == SYS_MANUEL_ARM) {
             switch(rxSubCmd) {
                 case SUB_ARM_UP:
                     arm.liftContainer(100); // Move arm up
