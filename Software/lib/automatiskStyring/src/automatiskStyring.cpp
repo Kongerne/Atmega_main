@@ -173,6 +173,7 @@ void automatiskStyring::followLine() {
                 bool enter = false;
                 bool responseReceived = false;
 
+                IF_motorDrive_->stopMotors();
                 for (uint8_t attempt = 0; attempt < 3 && !responseReceived; ++attempt) {
                     pi_->sendDataAtMega(
                         SYS_STATE, SUB_JUNCTION_REQUEST, requestData, sizeof(requestData));
