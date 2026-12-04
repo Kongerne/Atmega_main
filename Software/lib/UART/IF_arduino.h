@@ -59,23 +59,23 @@ enum SubCmd : uint8_t {
     SUB_JUNCTION          = 0x02,   // eksisterende: data[0] != 0 betyder i kryds
     SUB_UL_REQUEST        = 0x03,   // gammel: forespørgsel om ultralyd
     SUB_UL_RESPONSE       = 0x04,   // gammel: svar, data[0..1] = afstand i cm
-    SUB_JUNCTION_RESPONSE = 0x06,   // gammel: svar, data[0] != 0 betyder i kryds
+    SUB_JUNCTION_RESPONSE = 0x06,   // data[0] = request-ID, data[1] = pickup-beslutning
 
     // SYS_RFID
     SUB_RFID_UID          = 0x01,   // eksisterende: data = chip-UID
     SUB_RFID_REQUEST      = 0x02,   // gammel: forespørgsel om RFID-chip
-    SUB_RFID_RESPONSE     = 0x03,   // gammel: svar, data[0] != 0 betyder chip fundet
+    SUB_RFID_RESPONSE     = 0x03,   // legacy decision; extended: request-ID, decision, CRC16
 
     // SYS_STATE
-    SUB_PICKUP_REQUEST    = 0x01,
-    SUB_JUNCTION_REQUEST = 0x02,
+    SUB_PICKUP_REQUEST    = 0x01,   // extended request: request-ID, UID, CRC16
+    SUB_JUNCTION_REQUEST = 0x02,   // data[0] = request-ID
     SUB_MANUEL_SCREEN = 0x03,
     SUB_AUTO_SCREEN = 0x04,
     SUB_TERMINAL_SCREEN = 0x05,
     SUB_MANUEL_STATE = 0x06,
     SUB_AUTO_STATE = 0x07,
     SUB_READY_TO_DRIVE = 0x08,
-    SUB_ROUTE_FINISHED = 0x09,
+    SUB_ROUTE_FINISHED = 0x09,     // data[0] = request-ID ved junction-svar
 
     // SYS_MANUEL_DRIVE
     SUB_STOP = 0x01,
@@ -98,7 +98,8 @@ enum SubCmd : uint8_t {
 
 
     // SYS_SYSTEM
-    SUB_STATUS            = 0x01    // eksisterende: data[0] = CollectionStatus
+    SUB_STATUS            = 0x01,   // eksisterende: data[0] = CollectionStatus
+    SUB_ACK               = 0x04    // command ID, accepted flag, CRC16
  
 };
 
@@ -110,14 +111,28 @@ class IF_arduino {
 private:
     static const uint8_t MAX_DATA_LENGTH = IF_MAX_DATA_LENGTH;
 
-    //Til at modtage data
+    enum class ReceiveState : uint8_t {
+        WaitingForStart,
+        Command,
+        Length,
+        Payload,
+        Checksum
+    };
+
+    ReceiveState receiveState_ = ReceiveState::WaitingForStart;
+    uint8_t receiveCommand_ = 0;
+    uint8_t receiveLength_ = 0;
+    uint8_t receiveIndex_ = 0;
+    uint8_t receivePayload_[IF_MAX_DATA_LENGTH]{};
+    uint32_t lastReceiveByteAt_ = 0;
+
     bool parseAndValidate();
+    void resetReceiveState();
+    uint16_t calculateCrc16(uint8_t command, const uint8_t* data, uint8_t len);
     // Flag for at indikere, om en pakke er tilgængelig. Sættes til sand, når en pakke er modtaget og valideret.
     bool packetAvailable = false;
     // Til at sende bytes via UART på ATmega
     void writePhysicalByteAtMega(uint8_t byte);
-    //Til at læse bytes via UART på ATmega med timeout. Returnerer sand hvis der blev læst en byte, ellers falsk.
-    bool readPhysicalByte(uint8_t &byte, unsigned long timeoutMs = 10);
     // Fælles funktion til at samle og sende data via UART
     // (Startbyte, CMD, LEN, DATA, CHECKSUM)
     uint8_t calculateChecksum(uint8_t cmd, uint8_t len, const uint8_t* dataPayload);
@@ -142,6 +157,10 @@ public:
     uint8_t getRxSubCmd() const { return rxSubCmd; }
     uint8_t getRxLen() const { return rxLen; }
     const uint8_t* getRxData() const { return rxData; }
+    bool validateCommandEnvelope(uint16_t& commandId);
+    void sendCommandAck(uint16_t commandId, bool accepted);
+    uint16_t calculatePacketCrc(
+        uint8_t system, uint8_t subCmd, const uint8_t* data, uint8_t len);
     
     void sendError(uint8_t errorCode);
     void sendDataAtMega(uint8_t system, uint8_t subCmd, const uint8_t* dataPayload, uint8_t len);
