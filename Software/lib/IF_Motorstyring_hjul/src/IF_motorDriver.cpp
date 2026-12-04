@@ -9,12 +9,12 @@ namespace {
 
     // Skalerer 8-bit hastighed til 50% med heltalsregning (undgår floating-point på AVR)
     constexpr uint8_t scaleToFiftyPercent(uint8_t value) {
-    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 8U) / 10U);
+    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 6U) / 10U);
     }
     
     // Skalerer 8-bit hastighed til 50% med heltalsregning (undgår floating-point på AVR)
     constexpr uint8_t scaleTo(uint8_t value) {
-    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 6U) / 10U);
+    return static_cast<uint8_t>((static_cast<uint16_t>(value) * 4U) / 10U);
     }
 }
   

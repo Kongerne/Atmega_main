@@ -42,7 +42,7 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_u
 //Stop automatisk styring, stop motorer og tænd LED'er hvis spand tæt på
 void automatiskStyring::stop() {
     IF_motorDrive_->stopMotors();
-    double dist = UL_->avrDist();
+    double dist = UL_->get_distance();
     if(dist <= MAX_CONTAINER_DISTANCE && dist != 0.0)
     {
         digitalWrite(PIN_PC4, HIGH);
@@ -215,7 +215,7 @@ void automatiskStyring::followLine() {
 
 //Følg linjen baglæns. Kør ud af afkørsel
 void automatiskStyring::followLineBackwards() {
-    constexpr uint32_t MAX_BACK_MS   = 60000;   // sikkerhedsstop
+    constexpr uint32_t MAX_BACK_MS   = 30000;   // sikkerhedsstop
     constexpr uint32_t EXTRA_BACK_MS = 600;    // skal tunes: bak lidt forbi krydset
     constexpr uint32_t TURN_MS       = 1300;   // skal tunes: samme bue som før
     constexpr uint32_t BLINK_MS      = 200;    // blinktakt under bakning
@@ -225,7 +225,7 @@ void automatiskStyring::followLineBackwards() {
     IF_motorDrive_->setSpeedRight(50); //Justerbar hastighed under bak
     IF_motorDrive_->driveStraightBack();
     
-    delay(7000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
+    delay(5000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
     IF_motorDrive_->setSpeedLeft(100);  //Justerbar hastighed under bakning
     IF_motorDrive_->setSpeedRight(100); //Justerbar hastighed under bak
     IF_motorDrive_->driveStraightBack(); // start bakning*/
@@ -369,7 +369,7 @@ void automatiskStyring::turnRightAtJunction() {
     if (!found) {
         IF_motorDrive_->stopMotors();
         *state_ = STOPPED;
-        return;
+        return; 
     }
 
     ignoreLeftUntil = millis() + 1000;
@@ -378,7 +378,7 @@ void automatiskStyring::turnRightAtJunction() {
 
 void automatiskStyring::turnLeftAtJunction() {
     IF_motorDrive_->turnLeftAtJunction();
-    delay(800);
+    delay(500);
     IF_motorDrive_->driveStraight();
 
     *state_ = FOLLOWING_LINE;
