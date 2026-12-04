@@ -118,7 +118,12 @@ void loop(){
                 carState = MANUAL_CONTROL; // Set the car state to manual control 
             }
             if(rxSubCmd == SUB_AUTO_STATE) {
-                carState = STOPPED; // Set the car state to automatic control
+                if (carState == MANUAL_CONTROL) {
+                    motorDrive.stopMotors();
+                    carState = rtd ? FOLLOWING_LINE : STOPPED;
+                } else {
+                    carState = STOPPED; // Set the car state to automatic control
+                }
             }
             if(rxSubCmd == SUB_READY_TO_DRIVE) {
                 carState = FOLLOWING_LINE;
