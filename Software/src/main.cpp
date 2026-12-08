@@ -70,7 +70,7 @@ void loop(){
     static unsigned long lastSensorSend = 0;
 
     if (readyForData &&
-        millis() - lastSensorSend > 1000)
+        millis() - lastSensorSend > 1500)
     {
         lds.update();
         pi.sendData(
@@ -118,7 +118,12 @@ void loop(){
                 carState = MANUAL_CONTROL; // Set the car state to manual control 
             }
             if(rxSubCmd == SUB_AUTO_STATE) {
-                carState = STOPPED; // Set the car state to automatic control
+                if (carState == MANUAL_CONTROL) {
+                    motorDrive.stopMotors();
+                    carState = rtd ? FOLLOWING_LINE : STOPPED;
+                } else {
+                    carState = STOPPED; // Set the car state to automatic control
+                }
             }
             if(rxSubCmd == SUB_READY_TO_DRIVE) {
                 carState = FOLLOWING_LINE;
@@ -164,7 +169,7 @@ void loop(){
         if(processCommand && rxSystem == SYS_MANUEL_ARM) {
             switch(rxSubCmd) {
                 case SUB_ARM_UP:
-                    arm.liftContainer(100); // Move arm up
+                    arm.liftContainer(130); // Move arm up
                     break;
                 case SUB_ARM_DOWN:
                     arm.putDownContainer(); // Move arm down
@@ -173,7 +178,7 @@ void loop(){
                     arm.gripContainer(); // Grip container
                     break;
                 case SUB_ARM_RELEASE:
-                    arm.releaseContainer(100); // Release container
+                    arm.releaseContainer(190); // Release container
                     break;
                 case SUB_ARM_SHAKE:
                     arm.shakeContainer(); // Shake container

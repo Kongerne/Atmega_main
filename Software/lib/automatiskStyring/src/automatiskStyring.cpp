@@ -30,6 +30,7 @@ int UARTBLOCK = 500;
 constexpr double MAX_CONTAINER_DISTANCE = 16.5; // cm
 
 static uint32_t ignoreLeftUntil = 0;    // ignorér venstre og kryds, indtil denne tid
+static uint32_t lastJunctionAt = 0;
 
 //LED TIL BAK
 static void setLeds(bool l, bool m, bool r) {
@@ -65,7 +66,8 @@ void automatiskStyring::followLine() {
     constexpr uint32_t UL_INTERVAL_MS  = 100;   // hvor ofte ultralydssensoren aflæses (Justerbar)
     static uint32_t lastUlTime  = 0;            //Tæller til sidste ultralydsaflæsning
 
-    constexpr uint32_t CROSS_CONFIRM_MS = 30; // hvor længe kryds skal ses, før det behandles (Justerbar)
+    constexpr uint32_t JUNCTION_LOCKOUT_MS = 2000;   // skal tunes
+    constexpr uint32_t CROSS_CONFIRM_MS = 100; // hvor længe kryds skal ses, før det behandles (Justerbar)
     static uint32_t crossStart = 0;     // hvornår begyndte 111 timer (111 = kryds)
     static bool crossHandled = false;   // er dette kryds behandlet?
     static uint8_t junctionRequestId = 0;
@@ -168,6 +170,12 @@ void automatiskStyring::followLine() {
             } // ellers er krydsStart allerede sat, og vi venter på at CROSS_CONFIRM_MS er gået
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
+
+                if (lastJunctionAt != 0 && millis() - lastJunctionAt < JUNCTION_LOCKOUT_MS) {
+                    IF_motorDrive_->driveStraight();
+                    break;
+                }
+
                 const uint8_t requestId = junctionRequestId++;
                 const uint8_t requestData[] = {requestId};
                 bool enter = false;
@@ -220,7 +228,6 @@ void automatiskStyring::followLine() {
                                 }
                             }
                             pi_->clearPacket();
-
                             if (responseReceived) {
                                 break;
                             }
@@ -229,6 +236,8 @@ void automatiskStyring::followLine() {
                     }
                 }
 
+                lastJunctionAt = millis();
+
                 if (!responseReceived) {
                     DBG("Junction response timeout after retries");
                     IF_motorDrive_->stopMotors();
@@ -236,16 +245,6 @@ void automatiskStyring::followLine() {
                     return;
                 }
 
-                
-                
-                /* 
-                const bool enter = (routeMask >> junctionIndex) & 1;  // tjek om vi skal dreje ind i afkørslen ved dette kryds
-                //Registrere kryds i routeMask og opdater junctionIndex til næste kryds
-                junctionIndex++;
-                if (junctionIndex >= NUM_JUNCTIONS) {
-                    junctionIndex = 0;      // ny omgang
-                }
-                    */
                 // Hvis vi skal dreje ind i afkørslen, skift til TURNING_LEFT_AT_JUNCTION-tilstand. 
                 //Afhænger af routeMask og junctionIndex, som bestemmer, om vi skal dreje ind i afkørslen eller ej
                 if (enter) {
@@ -261,7 +260,7 @@ void automatiskStyring::followLine() {
 //Følg linjen baglæns. Kør ud af afkørsel
 void automatiskStyring::followLineBackwards() {
     constexpr uint32_t MAX_BACK_MS   = 30000;   // sikkerhedsstop
-    constexpr uint32_t EXTRA_BACK_MS = 600;    // skal tunes: bak lidt forbi krydset
+    constexpr uint32_t EXTRA_BACK_MS = 300;    // skal tunes: bak lidt forbi krydset
     constexpr uint32_t TURN_MS       = 1300;   // skal tunes: samme bue som før
     constexpr uint32_t BLINK_MS      = 200;    // blinktakt under bakning
 
@@ -270,10 +269,10 @@ void automatiskStyring::followLineBackwards() {
     IF_motorDrive_->setSpeedRight(50); //Justerbar hastighed under bak
     IF_motorDrive_->driveStraightBack();
     
-    delay(5000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil
+    delay(5000); // vent lidt, før vi starter bakning, for at sikre, at bilen er stabil*/
     IF_motorDrive_->setSpeedLeft(100);  //Justerbar hastighed under bakning
     IF_motorDrive_->setSpeedRight(100); //Justerbar hastighed under bak
-    IF_motorDrive_->driveStraightBack(); // start bakning*/
+    IF_motorDrive_->driveStraightBack(); // start bakning
 
     const uint32_t start = millis();
     uint8_t crossCount = 0;
@@ -326,7 +325,7 @@ void automatiskStyring::atContainer() {
     delay(500);
     IF_motorDrive_->driveStraightSlow();
     delay(350);
-    IF_motorDrive_->stopMotors();
+    IF_motorDrive_->stopMotors();   ///BRAKE HER
     delay(500);
     arm_->gripContainer();
     delay(2000);
@@ -468,13 +467,15 @@ void automatiskStyring::turnRightAtJunction() {
         return; 
     }
 
+    lastJunctionAt = millis();
+
     ignoreLeftUntil = millis() + 1000;
     *state_ = FOLLOWING_LINE;
 }
 
 void automatiskStyring::turnLeftAtJunction() {
     IF_motorDrive_->turnLeftAtJunction();
-    delay(500);
+    delay(900);
     IF_motorDrive_->driveStraight();
 
     *state_ = FOLLOWING_LINE;

@@ -8,7 +8,7 @@ namespace {
     }
 
     // Skalerer 8-bit hastighed til 50% med heltalsregning (undgår floating-point på AVR)
-    constexpr uint8_t scaleToFiftyPercent(uint8_t value) {
+    constexpr uint8_t scaleToSixtyPercent(uint8_t value) {
     return static_cast<uint8_t>((static_cast<uint16_t>(value) * 6U) / 10U);
     }
     
@@ -87,8 +87,8 @@ void IF_motorDrive::driveStraightSlow() {
     // Begge motorer kører fremad med 50%
     setLeftDirection(Dir::Forward);
     setRightDirection(Dir::Forward);
-    setLeftPwm(scaleToFiftyPercent(m_speedLeft));
-    setRightPwm(scaleToFiftyPercent(m_speedRight));
+    setLeftPwm(scaleToSixtyPercent(m_speedLeft));
+    setRightPwm(scaleToSixtyPercent(m_speedRight));
 }
 
   
@@ -112,8 +112,8 @@ void IF_motorDrive::driveStraightBack() {
 // Begge motorer kører bagud med deres konfigurerede hastigheder
 setLeftDirection(Dir::Backward);
 setRightDirection(Dir::Backward);
-setLeftPwm(scaleToFiftyPercent(m_speedLeft)); 
-setRightPwm(scaleToFiftyPercent(m_speedRight)); 
+setLeftPwm(scaleToSixtyPercent(m_speedLeft)); 
+setRightPwm(scaleToSixtyPercent(m_speedRight)); 
 }
   
 void IF_motorDrive::turnLeftBack() {
@@ -121,14 +121,14 @@ void IF_motorDrive::turnLeftBack() {
 setLeftDirection(Dir::Backward);
 setRightDirection(Dir::Backward);
 setLeftPwm(0); // Venstre motor kører langsommere for at dreje
-setRightPwm(scaleToFiftyPercent(m_speedRight)); 
+setRightPwm(scaleToSixtyPercent(m_speedRight)); 
 }
   
 void IF_motorDrive::turnRightBack() {
 // Bakker til højre: venstre motor bagud, højre motor stop
 setLeftDirection(Dir::Backward);
 setRightDirection(Dir::Backward);
-setLeftPwm(scaleToFiftyPercent(m_speedLeft));
+setLeftPwm(scaleToSixtyPercent(m_speedLeft));
 setRightPwm(0); // Højre motor kører langsommere for at dreje
 }
   
@@ -178,17 +178,24 @@ void IF_motorDrive::adjustLeftBack() {
 // Dæmper venstre motor til 80% for at rette kursen op
 setLeftDirection(Dir::Backward);
 setRightDirection(Dir::Backward);
-setLeftPwm(scaleTo(m_speedLeft));
-setRightPwm(scaleToFiftyPercent(m_speedRight));
+setLeftPwm(scaleToSixtyPercent(m_speedLeft));
+setRightPwm(scaleToSixtyPercent(m_speedRight));
 }
   
 void IF_motorDrive::adjustRightBack() {
 // Dæmper højre motor til 80% for at rette kursen op
 setLeftDirection(Dir::Backward);
 setRightDirection(Dir::Backward);
-setLeftPwm(scaleToFiftyPercent(m_speedLeft));
-setRightPwm(scaleTo(m_speedRight));
+setLeftPwm(scaleToSixtyPercent(m_speedLeft));
+setRightPwm(scaleToSixtyPercent(m_speedRight));
 }
   
-  
-
+//Bremse kode:
+void IF_motorDrive::brakeMotors() {
+    // Kortslut motorerne: begge retningsben høje og fuld PWM
+    PORTE |= (1 << LEFT_IN1_BIT) | (1 << LEFT_IN2_BIT);
+    PORTC |= (1 << RIGHT_IN1_BIT);
+    PORTD |= (1 << RIGHT_IN2_BIT);
+    setLeftPwm(255);
+    setRightPwm(255);
+}

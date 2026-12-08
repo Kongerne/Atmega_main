@@ -12,28 +12,6 @@ void IF_arduino::begin(unsigned long baud) {
 bool IF_arduino::receiveDataAtMega() { return parseAndValidate(); }
 
 
-/*
-// Venter på svar fra ATmega. Returnerer sand, hvis en pakke med det ønskede system og subCmd modtages inden for timeout.
-bool IF_arduino::waitForResponse(uint8_t system, uint8_t subCmd, unsigned long timeoutMs) {
-    unsigned long start = millis();
-    while (millis() - start < timeoutMs) {
-        if (parseAndValidate()) {
-            if (rxSystem == system && rxSubCmd == subCmd) return true;
-            packetAvailable = false;   // anden pakke end forventet, kasseres
-        }
-    }
-    return false;
-}
-    */
-
-
-/*
-// Sender en forespørgsel om at hente en samling fra ATmega
-void IF_arduino::requestCollection(const uint8_t *data, uint8_t len) {
-    sendDataAtMega(SYS_ARM, SUB_COLLECTION_REQUEST, data, len);
-}
-*/
-
 void IF_arduino::sendError(uint8_t errorCode) {
     sendDataAtMega(SYS_ERROR, errorCode, nullptr, 0); 
 }
@@ -127,15 +105,7 @@ void IF_arduino::sendDataAtMega(uint8_t system, uint8_t subCmd, const uint8_t* d
     DBG("Data too long");
     return;
 }
-    //bitvist and Beholder kun de nederste 4 bit (0-15)
-    //bitvis or til at systemId og subCmd sammen. systemId = øverste 4 bits subCmd = nederste 4 bit
-    /*eksempel
-    systemId = 0x20;   // 0010 0000
-    subCmd   = 0x03;   // 0000 0011
 
-    cmdField = 0x23;   // 0010 0011 
-    bruges til at spare båndbredde.
-    */
     uint8_t cmdField = (system & 0xF0) | (subCmd & 0x0F);
 
     //udregning af Checksum
@@ -232,65 +202,6 @@ void IF_arduino::resetReceiveState() {
     receiveLength_ = 0;
     receiveIndex_ = 0;
 }
-
-/*
-ULStatus IF_arduino::requestULStatus() {
-    ULStatus result = { false, 0 };
-
-    packetAvailable = false;   // kasser gammel pakke
-    sendDataAtMega(SYS_SENSOR, SUB_UL_REQUEST, nullptr, 0);
-
-    if (waitForResponse(SYS_SENSOR, SUB_UL_RESPONSE, RESPONSE_TIMEOUT_MS) && rxLen >= 2) {
-        result.distanceCm = ((uint16_t)rxData[0] << 8) | rxData[1];
-        result.valid = true;
-    }
-    packetAvailable = false;
-    return result;
-}
-
-bool IF_arduino::requestAtJunction() {
-    packetAvailable = false;
-    sendDataAtMega(SYS_SENSOR, SUB_JUNCTION_REQUEST, nullptr, 0);
-
-    bool atJunction = false;
-    if (waitForResponse(SYS_SENSOR, SUB_JUNCTION_RESPONSE, RESPONSE_TIMEOUT_MS) && rxLen >= 1) {
-        atJunction = (rxData[0] != 0);
-    }
-    packetAvailable = false;
-    return atJunction;   // false ved timeout
-}
-
-
-CollectionStatus IF_arduino::receiveStatus() {
-    if (!packetAvailable) {
-        receiveDataAtMega();
-    }
-
-    if (packetAvailable && rxSystem == SYS_SYSTEM && rxSubCmd == SUB_STATUS && rxLen >= 1) {
-        CollectionStatus status = static_cast<CollectionStatus>(rxData[0]);
-        packetAvailable = false;   // pakken er brugt
-        return status;
-    }
-    return CollectionStatus::UNKNOWN;
-}
-
-
-void IF_arduino::sendCommand(const arduinoCommand &cmd) {
-    sendDataAtMega(cmd.system, cmd.subCmd, cmd.data, cmd.len);
-}
-
-//KORREKT
-void IF_arduino::requestPickUp(const uint8_t *data, uint8_t len) {
-
-    sendDataAtMega(SYS_GRIPPER, SUB_PICKUP_REQUEST, data, len);
-}
-
-//KORREKT
-void IF_arduino::requestRFIDChip(const uint8_t *data, uint8_t len) {
-    sendDataAtMega(SYS_RFID, SUB_RFID_REQUEST, data, len);
-}
-*/
-
 
 // Afstand fra ultralyd. MSB først, så Pi'en kan samle den igen.
 void IF_arduino::sendData(uint16_t distanceCm, uint8_t IR_status, const char* RFID_uid) {

@@ -38,6 +38,9 @@ public:
     void adjustLeftBack();
     void adjustRightBack();
 
+    //Brake motors
+    void brakeMotors();
+
     // Hastigheds-getters og -setters
     uint8_t getSpeedLeft() const { return m_speedLeft; }
     uint8_t getSpeedRight() const { return m_speedRight; }

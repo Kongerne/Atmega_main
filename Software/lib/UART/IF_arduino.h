@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <Arduino.h>
 
-
 // Debugging macro i stedet for serial.println, så vi kan slå debug output til og fra med en compiler flag i stedet for, 
 //at vi skal ændre i koden. Dette gør det nemmere at slå debug output til og fra uden at ændre i koden. - Evt. error tekst kan blokere.
 
@@ -17,17 +16,6 @@
 static const uint8_t START_BYTE = 0xAA;   // bruges i send og receive
 constexpr uint8_t IF_MAX_DATA_LENGTH = 16; // Maksimal længde af data i en pakke. Bruges til at beskytte mod buffer overflow.
 
-/*
-struct ULStatus { bool valid; uint16_t distanceCm; };
-
-struct arduinoCommand {
-    uint8_t system;
-    uint8_t subCmd;
-    uint8_t len;
-    uint8_t data[IF_MAX_DATA_LENGTH];
-};
-*/
-
 // Enum for system IDs
 enum SystemId : uint8_t {
     SYS_ERROR   = 0x00,
@@ -36,11 +24,6 @@ enum SystemId : uint8_t {
     SYS_SYSTEM  = 0x30,
     SYS_MANUEL_DRIVE  = 0x40,
     SYS_MANUEL_ARM    = 0x50,
-
-//  SYS_DRIVE   = 0x10,
-//  SYS_ARM     = 0x20,
-//  SYS_GRIPPER = 0x30,
-//  SYS_RFID    = 0x60
 };
 
 enum ErrorCode : uint8_t {
@@ -92,10 +75,6 @@ enum SubCmd : uint8_t {
     SUB_ARM_GRIP = 0x03,
     SUB_ARM_RELEASE = 0x04,
     SUB_ARM_SHAKE = 0x05,
-
-
-
-
 
     // SYS_SYSTEM
     SUB_STATUS            = 0x01,   // eksisterende: data[0] = CollectionStatus
@@ -170,21 +149,6 @@ public:
     void sendJunction(bool atJunction);
     void sendRFIDUid(const uint8_t* uid, uint8_t len);
     void sendStatus(CollectionStatus status);
-
-    // Funktioner til at sende forespørgsler
-    //void sendCommand(const arduinoCommand &cmd);
-
-    //ULStatus requestULStatus();
-    //bool requestAtJunction();
-    //CollectionStatus receiveStatus();
-
-    // Funktioner til at sende forespørgsler og modtage status
-    //void requestPickUp(const uint8_t *data, uint8_t len);
-    //void requestRFIDChip(const uint8_t *data, uint8_t len);
-    //void requestCollection(const uint8_t *data, uint8_t len);  
-
- 
-
 };
 
 #endif 
