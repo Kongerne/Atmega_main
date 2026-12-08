@@ -1,0 +1,212 @@
+@startuml Atmega-Class-Diagram
+title Atmega_main - Firmware Class Diagram
+skinparam classAttributeIconSize 0
+hide empty members
+
+class automatiskStyring {
+  - state_ : state*
+  - IF_motorDrive_ : IF_motorDrive*
+  - LDS_ : LDS*
+  - UL_ : IF_ultralyd*
+  - arm_ : IF_GribeArm*
+  - RFID_ : IF_RFID*
+  - pi_ : IF_arduino*
+  - junctionWaiting_ : bool
+  - junctionResponseReceived_ : bool
+  - junctionEnter_ : bool
+  --
+  + automatiskStyring(s : state*, md : IF_motorDrive*, lineSensors : LDS*, ultrasonic : IF_ultralyd*, arm : IF_GribeArm*, RFID : IF_RFID*, pi : IF_arduino*)
+  + stop() : void
+  + followLine() : void
+  + followLineBackwards() : void
+  + atContainer() : void
+  + turnRightAtJunction() : void
+  + turnLeftAtJunction() : void
+  + handleJunctionResponse(enter : bool) : void
+}
+
+class IF_motorDrive {
+  - m_speedLeft : uint8_t
+  - m_speedRight : uint8_t
+  --
+  + IF_motorDrive(speedLeft : uint8_t, speedRight : uint8_t)
+  + init() : void
+  + driveStraight() : void
+  + driveStraightSlow() : void
+  + turnLeft() : void
+  + turnRight() : void
+  + driveStraightBack() : void
+  + turnLeftBack() : void
+  + turnRightBack() : void
+  + stopMotors() : void
+  + turnRightAtJunction() : void
+  + turnLeftAtJunction() : void
+  + adjustLeft() : void
+  + adjustRight() : void
+  + adjustLeftBack() : void
+  + adjustRightBack() : void
+  + getSpeedLeft() : uint8_t
+  + getSpeedRight() : uint8_t
+  + setSpeedLeft(speed : uint8_t) : void
+  + setSpeedRight(speed : uint8_t) : void
+  - setLeftDirection(dir : MotorDirection) : void
+  - setRightDirection(dir : MotorDirection) : void
+  - setLeftPwm(duty : uint8_t) : void
+  - setRightPwm(duty : uint8_t) : void
+}
+
+enum "IF_motorDrive::Dir" as MotorDirection {
+  Forward
+  Backward
+}
+
+class LDS {
+  - leftPin : uint8_t
+  - centerPin : uint8_t
+  - rightPin : uint8_t
+  - sensorState : lineSensorState
+  --
+  + LDS(leftPin : uint8_t, centerPin : uint8_t, rightPin : uint8_t)
+  + begin() : void
+  + update() : void
+  + getSensorState() : lineSensorState
+  + getPattern() : uint8_t
+}
+
+class lineSensorState <<struct>> {
+  + lineDetectedLeft : bool
+  + lineDetectedCenter : bool
+  + lineDetectedRight : bool
+}
+
+class IF_ultralyd {
+  + trigPin : int
+  + echoPin : int
+  + duration : double
+  + distance : double
+  + avrDistance : double
+  --
+  + setup() : void
+  + avrDist() : double
+  + get_distance() : double
+}
+
+class IF_GribeArm {
+  --
+  + begin() : void
+  + home_M(speed : uint8_t) : bool
+  + home_K(speed : uint8_t) : bool
+  + gripContainer() : void
+  + liftContainer(speed : uint8_t) : void
+  + shakeContainer() : void
+  + putDownContainer() : void
+  + releaseContainer(speed : uint8_t) : void
+  --
+  - setMotorM(speed : int16_t) : void
+  - setMotorK(speed : int16_t) : void
+  - getPosM() : int32_t
+  - getPosK() : int32_t
+  - moveToM(target : int32_t, speed : int16_t) : bool
+  - moveToK(target : int32_t, speed : int16_t) : bool
+  - home_limit_state() : bool
+  - knp_klo_state() : bool
+}
+
+class IF_RFID {
+  - _ss : byte
+  - _rst : byte
+  - _mfrc522 : MFRC522*
+  --
+  + IF_RFID(ssPin : byte, rstPin : byte)
+  + begin() : void
+  + readChip() : String
+  + version() : byte
+}
+
+class MFRC522 <<external>>
+
+class IF_arduino {
+  - packetAvailable : bool
+  - rxSystem : uint8_t
+  - rxSubCmd : uint8_t
+  - rxLen : uint8_t
+  - rxData : uint8_t[16]
+  --
+  + begin(baud : unsigned long = 9600) : void
+  + receiveDataAtMega() : bool
+  + clearPacket() : void
+  + getRxSystem() : uint8_t
+  + getRxSubCmd() : uint8_t
+  + getRxLen() : uint8_t
+  + getRxData() : const uint8_t*
+  + sendError(errorCode : uint8_t) : void
+  + sendDataAtMega(system : uint8_t, subCmd : uint8_t, dataPayload : const uint8_t*, len : uint8_t) : void
+  + sendData(distanceCm : uint16_t, IR_status : uint8_t, RFID_uid : const char*) : void
+  + sendJunction(atJunction : bool) : void
+  + sendRFIDUid(uid : const uint8_t*, len : uint8_t) : void
+  + sendStatus(status : CollectionStatus) : void
+  --
+  - parseAndValidate() : bool
+  - writePhysicalByteAtMega(byte : uint8_t) : void
+  - readPhysicalByte(byte : uint8_t&, timeoutMs : unsigned long = 10) : bool
+  - calculateChecksum(cmd : uint8_t, len : uint8_t, dataPayload : const uint8_t*) : uint8_t
+}
+
+enum CollectionStatus {
+  IDLE
+  IN_PROGRESS
+  DONE
+  FAILED
+  UNKNOWN
+}
+
+class SPI1Class {
+  --
+  + begin() : void
+  + beginTransaction(settings : SPISettings) : void
+  + endTransaction() : void
+  + transfer(data : uint8_t) : uint8_t
+}
+
+class SPISettings <<struct>> {
+  + SPISettings(clock : uint32_t = 0, bitOrder : uint8_t = 0, dataMode : uint8_t = 0)
+}
+
+enum state {
+  STOPPED
+  FOLLOWING_LINE
+  FOLLOWING_LINE_BACKWARDS
+  AT_CONTAINER
+  TURNING_RIGHT_AT_JUNCTION
+  TURNING_LEFT_AT_JUNCTION
+  AT_JUNCTION
+  MANUAL_CONTROL
+}
+
+automatiskStyring --> state : state_ (non-owning pointer)
+automatiskStyring --> IF_motorDrive : IF_motorDrive_ (non-owning pointer)
+automatiskStyring --> LDS : LDS_ (non-owning pointer)
+automatiskStyring --> IF_ultralyd : UL_ (non-owning pointer)
+automatiskStyring --> IF_GribeArm : arm_ (non-owning pointer)
+automatiskStyring --> IF_RFID : RFID_ (non-owning pointer)
+automatiskStyring --> IF_arduino : pi_ (non-owning pointer)
+LDS "1" *-- "1" lineSensorState : sensorState
+IF_RFID "1" *-- "0..1" MFRC522 : _mfrc522
+IF_RFID ..> SPI1Class : uses global SPI
+SPI1Class ..> SPISettings : transaction settings
+IF_motorDrive ..> MotorDirection
+IF_arduino ..> CollectionStatus
+
+note right of automatiskStyring
+  main.cpp owns the global device/controller instances
+  and wires their addresses into automatiskStyring.
+  setup() initializes hardware; loop() handles UART
+  messages, sensor transmission, and state dispatch.
+  No inheritance is defined in the application classes.
+end note
+
+note right of MFRC522
+  Bundled driver dependency in Software/lib/MFRC522.
+  Its internal class model is outside this firmware diagram.
+end note
+@enduml

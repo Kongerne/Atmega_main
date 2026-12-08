@@ -41,6 +41,8 @@ void setup(){
     UL.setup();
     arm.begin();    // dit funktionsnavn
     rfid.begin();
+    arm.home_K(200); 
+    arm.home_M(100); 
 }
 
 void loop(){
@@ -67,6 +69,9 @@ void loop(){
 
 
         if(rxSystem == SYS_STATE) {
+            if(rxSubCmd == SUB_JUNCTION_RESPONSE && pi.getRxLen() >= 1) {
+                autoStyring.handleJunctionResponse(pi.getRxData()[0] != 0);
+            }
             if(rxSubCmd == SUB_MANUEL_SCREEN) {
                 readyForData = true; // Set the flag to indicate that data is ready to be sent
             }
@@ -125,8 +130,8 @@ void loop(){
             }
             
         if(rxSystem == SYS_MANUEL_ARM) {
-            arm.home_K(200); // Home the arm before executing any commands
-            arm.home_M(100); // Home the arm before executing any commands
+            //arm.home_K(200); 
+            //arm.home_M(100); 
             switch(rxSubCmd) {
                 case SUB_ARM_UP:
                     arm.liftContainer(100); // Move arm up

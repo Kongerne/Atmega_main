@@ -41,6 +41,8 @@ automatiskStyring::automatiskStyring(state* s, IF_motorDrive* md, LDS* LDS, IF_u
 
 //Stop automatisk styring, stop motorer og tænd LED'er hvis spand tæt på
 void automatiskStyring::stop() {
+    junctionWaiting_ = false;
+    junctionResponseReceived_ = false;
     IF_motorDrive_->stopMotors();
     double dist = UL_->get_distance();
     if(dist <= MAX_CONTAINER_DISTANCE && dist != 0.0)
@@ -68,6 +70,20 @@ void automatiskStyring::followLine() {
 
     static uint32_t lostMainStart = 0;      // hvornår forsvandt tapen på hovedvejen?
     constexpr uint32_t LOST_MAIN_TIMEOUT_MS = 1500;   //Justerbar timeout for, hvor længe tapen skal være væk, før bilen stopper
+
+    if (junctionWaiting_) {
+        IF_motorDrive_->stopMotors();
+        if (!junctionResponseReceived_) {
+            return;
+        }
+
+        junctionWaiting_ = false;
+        junctionResponseReceived_ = false;
+        if (junctionEnter_) {
+            *state_ = TURNING_LEFT_AT_JUNCTION;
+            return;
+        }
+    }
 
     // Ultralyd: spand tæt på?
     if (millis() - lastUlTime >= UL_INTERVAL_MS) {  //Justerbar tjek. Minimum  UL_INTERVAL_MS ms mellem aflæsninger, for at undgå at spilde tid på at tjekke for ofte
@@ -130,7 +146,7 @@ void automatiskStyring::followLine() {
             break;
 
         case LDSPattern::HARD_RIGHT:
-            IF_motorDrive_->turnRight();
+            IF_motorDrive_->();
             digitalWrite(PIN_PC4, LOW);
             digitalWrite(PIN_PC5, LOW);
             digitalWrite(PIN_PC6, HIGH);
@@ -164,53 +180,24 @@ void automatiskStyring::followLine() {
             } // ellers er krydsStart allerede sat, og vi venter på at CROSS_CONFIRM_MS er gået
             else if (!crossHandled && millis() - crossStart >= CROSS_CONFIRM_MS) {
                 crossHandled = true;            //Vi er sikre på, at det er et kryds, så vi håndterer det kun én gang
+                IF_motorDrive_->stopMotors();
                 pi_->sendDataAtMega(SYS_STATE, SUB_JUNCTION_REQUEST, nullptr, 0);
-                bool enter = false;
-                const uint32_t responseStart = millis();
-
-                while (millis() - responseStart < 250) {
-                    if(pi_->receiveDataAtMega()) {
-                        int rxSystem = pi_->getRxSystem();
-                        int rxSubCmd = pi_->getRxSubCmd();
-
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_ROUTE_FINISHED) {
-                            pi_->clearPacket();
-                            IF_motorDrive_->stopMotors();
-                            *state_ = STOPPED;
-                            return;
-                        }
-
-                        if(rxSystem == SYS_STATE && rxSubCmd == SUB_JUNCTION_RESPONSE) {
-                            enter = pi_->getRxLen() >= 1 && (pi_->getRxData()[0] != 0);
-                            pi_->clearPacket();
-                            break;
-                        }
-                        pi_->clearPacket();
-                    }
-                    delay(2);
-                }
-
-
-                
-                
-                /* 
-                const bool enter = (routeMask >> junctionIndex) & 1;  // tjek om vi skal dreje ind i afkørslen ved dette kryds
-                //Registrere kryds i routeMask og opdater junctionIndex til næste kryds
-                junctionIndex++;
-                if (junctionIndex >= NUM_JUNCTIONS) {
-                    junctionIndex = 0;      // ny omgang
-                }
-                    */
-                // Hvis vi skal dreje ind i afkørslen, skift til TURNING_LEFT_AT_JUNCTION-tilstand. 
-                //Afhænger af routeMask og junctionIndex, som bestemmer, om vi skal dreje ind i afkørslen eller ej
-                if (enter) {
-                    *state_ = TURNING_LEFT_AT_JUNCTION;
-                    return;
-                }
+                junctionWaiting_ = true;
+                junctionResponseReceived_ = false;
+                return;
             }
             IF_motorDrive_->driveStraight();
             break;
     }
+}
+
+void automatiskStyring::handleJunctionResponse(bool enter) {
+    if (!junctionWaiting_) {
+        return;
+    }
+
+    junctionEnter_ = enter;
+    junctionResponseReceived_ = true;
 }
 
 //Følg linjen baglæns. Kør ud af afkørsel

@@ -18,6 +18,7 @@ class automatiskStyring{
         void atContainer();
         void turnRightAtJunction();
         void turnLeftAtJunction();
+        void handleJunctionResponse(bool enter);
 
     private:
         state* state_;
@@ -27,6 +28,9 @@ class automatiskStyring{
         IF_GribeArm* arm_;
         IF_RFID* RFID_;
         IF_arduino* pi_;
+        bool junctionWaiting_ = false;
+        bool junctionResponseReceived_ = false;
+        bool junctionEnter_ = false;
 
 
 };
