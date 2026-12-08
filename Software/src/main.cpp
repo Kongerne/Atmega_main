@@ -28,6 +28,26 @@ IF_RFID rfid(14,17);
 IF_arduino pi;
 automatiskStyring autoStyring(&carState, &motorDrive, &lds, &UL, &arm, &rfid, &pi);
 
+namespace {
+bool isControlCommand(uint8_t system, uint8_t subCmd) {
+    if (system == SYS_STATE) {
+        return subCmd == SUB_MANUEL_SCREEN ||
+               subCmd == SUB_AUTO_SCREEN ||
+               subCmd == SUB_TERMINAL_SCREEN ||
+               subCmd == SUB_MANUEL_STATE ||
+               subCmd == SUB_AUTO_STATE ||
+               subCmd == SUB_READY_TO_DRIVE;
+    }
+    if (system == SYS_MANUEL_DRIVE) {
+        return subCmd >= SUB_STOP && subCmd <= SUB_BACKWARD;
+    }
+    if (system == SYS_MANUEL_ARM) {
+        return subCmd >= SUB_ARM_UP && subCmd <= SUB_ARM_SHAKE;
+    }
+    return false;
+}
+}
+
 void setup(){
     //setup pins, clock, uart, etc.
     noInterrupts();
@@ -40,6 +60,8 @@ void setup(){
     pi.begin();
     UL.setup();
     arm.begin();    // dit funktionsnavn
+    arm.home_K(200);
+    arm.home_M(100);
     rfid.begin();
     arm.home_K(200); 
     arm.home_M(100); 
@@ -50,7 +72,7 @@ void loop(){
     static unsigned long lastSensorSend = 0;
 
     if (readyForData &&
-        millis() - lastSensorSend > 1000)
+        millis() - lastSensorSend > 1500)
     {
         lds.update();
         pi.sendData(
@@ -64,14 +86,26 @@ void loop(){
 
 
     if(pi.receiveDataAtMega()) {
-        int rxSystem = pi.getRxSystem();
-        int rxSubCmd = pi.getRxSubCmd();
+        const uint8_t rxSystem = pi.getRxSystem();
+        const uint8_t rxSubCmd = pi.getRxSubCmd();
+        const bool controlCommand = isControlCommand(rxSystem, rxSubCmd);
+        bool processCommand = true;
+        bool sendAck = false;
+        bool commandAccepted = false;
+        uint16_t commandId = 0;
 
+        if (controlCommand && pi.getRxLen() != 0) {
+            sendAck = pi.getRxLen() >= 2;
+            commandAccepted =
+                pi.getRxLen() == 4 && pi.validateCommandEnvelope(commandId);
+            processCommand = commandAccepted;
+        }
 
-        if(rxSystem == SYS_STATE) {
-            if(rxSubCmd == SUB_JUNCTION_RESPONSE && pi.getRxLen() >= 1) {
-                autoStyring.handleJunctionResponse(pi.getRxData()[0] != 0);
-            }
+        if (sendAck) {
+            pi.sendCommandAck(commandId, commandAccepted);
+        }
+
+        if(processCommand && rxSystem == SYS_STATE) {
             if(rxSubCmd == SUB_MANUEL_SCREEN) {
                 readyForData = true; // Set the flag to indicate that data is ready to be sent
             }
@@ -86,7 +120,12 @@ void loop(){
                 carState = MANUAL_CONTROL; // Set the car state to manual control 
             }
             if(rxSubCmd == SUB_AUTO_STATE) {
-                carState = STOPPED; // Set the car state to automatic control
+                if (carState == MANUAL_CONTROL) {
+                    motorDrive.stopMotors();
+                    carState = rtd ? FOLLOWING_LINE : STOPPED;
+                } else {
+                    carState = STOPPED; // Set the car state to automatic control
+                }
             }
             if(rxSubCmd == SUB_READY_TO_DRIVE) {
                 carState = FOLLOWING_LINE;
@@ -101,7 +140,7 @@ void loop(){
 
 
 
-        if(rxSystem == SYS_MANUEL_DRIVE) {
+        if(processCommand && rxSystem == SYS_MANUEL_DRIVE) {
             switch(rxSubCmd) {
                 case SUB_STOP:
                     motorDrive.stopMotors();
@@ -129,12 +168,10 @@ void loop(){
                 }
             }
             
-        if(rxSystem == SYS_MANUEL_ARM) {
-            //arm.home_K(200); 
-            //arm.home_M(100); 
+        if(processCommand && rxSystem == SYS_MANUEL_ARM) {
             switch(rxSubCmd) {
                 case SUB_ARM_UP:
-                    arm.liftContainer(100); // Move arm up
+                    arm.liftContainer(130); // Move arm up
                     break;
                 case SUB_ARM_DOWN:
                     arm.putDownContainer(); // Move arm down
@@ -143,7 +180,7 @@ void loop(){
                     arm.gripContainer(); // Grip container
                     break;
                 case SUB_ARM_RELEASE:
-                    arm.releaseContainer(100); // Release container
+                    arm.releaseContainer(190); // Release container
                     break;
                 case SUB_ARM_SHAKE:
                     arm.shakeContainer(); // Shake container
